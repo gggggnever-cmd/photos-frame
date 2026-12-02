@@ -376,6 +376,9 @@ final class PhotoLibrary {
         if (albumsDirty && (saveNow || System.currentTimeMillis() - albumsWritten > 5000)) saveAlbums();
     }
 
+    /** True when the photo file is in a membership album. */
+    synchronized boolean inAlbum(String fileName) { return albums.albumOf(fileName) != null; }
+
     synchronized void flushAlbums() { if (albumsDirty) saveAlbums(); }
 
     /**
@@ -418,6 +421,21 @@ final class PhotoLibrary {
         if (t.entry == null) return;
         t.entry.lastPlayed = now;
         if (now - tripsWritten > 10 * 60_000L) writeEntries();   // keep writes rare
+    }
+
+    /**
+     * For the PC's Takeout loader: one line per photo file, "name<TAB>taken<TAB>aspect" (taken in camera-local
+     * seconds, -1 if unknown), so it skips photos already here even when they came from the phone's picker.
+     */
+    synchronized String haveList() {
+        StringBuilder b = new StringBuilder(photos.size() * 48);
+        for (String id : photos) {
+            if (!id.startsWith("file:")) continue;
+            Meta m = meta.get(name(id));
+            b.append(name(id)).append('\t').append(m == null ? UNKNOWN : m.taken).append('\t')
+                    .append(m == null ? 0f : m.aspect).append('\n');
+        }
+        return b.toString();
     }
 
     /** Total size of the photos on the TV, in bytes. */

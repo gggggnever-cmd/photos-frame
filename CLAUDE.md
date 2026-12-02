@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.54** (versionCode 54). Everything is on GitHub `main`.
+Current version: **v0.55** (versionCode 55). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -364,6 +364,19 @@ Current version: **v0.54** (versionCode 54). Everything is on GitHub `main`.
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
+- [x] v0.55 (2026-12-02): **Takeout loader** for the whole Google Photos library (~100k; owner: "Yes, build it").
+      PC: `tools/takeout_loader.py` watches Downloads for takeout-*.zip; per zip: photos only (videos skipped, HEIC only
+      with pillow-heif, "-edited" wins over its original, Trash skipped), date = original EXIF else Google's .json
+      (UTC → PC local), album = album folder (not "Photos from YYYY", not "Untitled…"), the same photo in a year and an
+      album folder sent once, sharpest of each 5 s burst kept (`--keep-bursts` to send all), shrunk to 1920x1440 q70
+      with the date written into EXIF, named tk_<sha1 of the original, 16 hex>.jpg; deletes the zip when done. Skips
+      what the TV has: same name, or a picker photo with the same taken second and shape (±0.03). TV: CornerServer
+      reads headers raw so POST bodies work; `/takeout/have|upload|forget|flush` (TakeoutReceiver, same key). Upload
+      never clears old trips (unlike the picker): at "Space for photos" it answers full and the loader stops, keeping
+      the zip. A photo already in an album stays in it. Space gains a 40 GB step. Tested: fake zip on a mock TV
+      (bursts, album, rotation, edits, re-run sends nothing), real TV (4 picker photos recognised, 2 sent, flush 1.2 s
+      for 13.8k, then forgotten). Owner's launcher: Desktop "Photos Frame loader.bat"; config (TV address + key) in
+      %LOCALAPPDATA%\PhotosFrameLoader\config.json, log beside it. Not yet run on a real Takeout export.
 - [x] v0.54 (2026-12-01): Brightness also **-95 and -100 ("-100 (lowest)")**: contrast 5% and the TV's minimum (contrast
       never set below 1, so the picture can't vanish). Owner wanted "the option to go to the lowest". Installed while he
       was on -90; YouTube resumed at the same song.

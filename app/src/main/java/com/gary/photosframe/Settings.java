@@ -74,7 +74,7 @@ final class Settings {
     void setTrips(String t) { prefs.edit().putString("trips", t).apply(); }
 
     /** Space for photos on the TV; the least-recently-played trip is cleared beyond it. */
-    static final int[] SPACE_GB = {5, 10, 15, 20, 30};
+    static final int[] SPACE_GB = {5, 10, 15, 20, 30, 40};   // 40 added 2026-12-02 for the whole Google Photos library (Takeout loader)
     static final int DEFAULT_SPACE = 3;   // 20 GB
     int space() { return clamp(prefs.getInt("space", DEFAULT_SPACE), SPACE_GB.length, DEFAULT_SPACE); }
     void setSpace(int i) { prefs.edit().putInt("space", i).apply(); }

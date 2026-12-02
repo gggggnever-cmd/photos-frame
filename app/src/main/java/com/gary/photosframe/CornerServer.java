@@ -4,9 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -110,17 +108,24 @@ final class CornerServer {
 
     private void handle(Socket s) throws IOException {
         s.setSoTimeout(15000);
-        BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-        String line = in.readLine();
+        // Headers are read straight off the socket (not through a buffered reader), so an upload's body
+        // (the PC loader's POST /upload) is still there to read after them.
+        java.io.InputStream raw = new java.io.BufferedInputStream(s.getInputStream());
+        String line = readLine(raw);
         if (line == null) return;
         String[] parts = line.split(" ");
         String target = parts.length > 1 ? parts[1] : "/";
-        while ((line = in.readLine()) != null && !line.isEmpty()) { /* skip headers */ }
+        long length = 0;
+        while ((line = readLine(raw)) != null && !line.isEmpty()) {
+            int colon = line.indexOf(':');
+            if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("Content-Length"))
+                try { length = Long.parseLong(line.substring(colon + 1).trim()); } catch (NumberFormatException ignored) { }
+        }
 
         String path = target, query = "";
         int q = target.indexOf('?');
         if (q >= 0) { path = target.substring(0, q); query = target.substring(q + 1); }
-        String k = "", c = "", a = "", who = "", charging = "", tok = "", pname = "", palbum = "";
+        String k = "", c = "", a = "", who = "", charging = "", tok = "", pname = "", palbum = "", file = "";
         for (String kv : query.split("&")) {
             int eq = kv.indexOf('=');
             if (eq < 0) continue;
@@ -128,10 +133,10 @@ final class CornerServer {
             if (name.equals("k")) k = value; else if (name.equals("c")) c = value; else if (name.equals("a")) a = value;
             else if (name.equals("who")) who = value; else if (name.equals("charging")) charging = value;
             else if (name.equals("s")) tok = value; else if (name.equals("name")) pname = value;
-            else if (name.equals("album")) palbum = value;
+            else if (name.equals("album")) palbum = value; else if (name.equals("file")) file = value;
         }
         OutputStream out = s.getOutputStream();
-        Log.i("CornerServer", "request " + path + (c.isEmpty() ? "" : " " + c) + (key.equals(k) ? "" : " (no or wrong key)"));
+        if (!path.startsWith("/takeout/")) Log.i("CornerServer", "request " + path + (c.isEmpty() ? "" : " " + c) + (key.equals(k) ? "" : " (no or wrong key)"));
         if (path.equals("/manifest.json")) {
             send(out, "200 OK", "application/manifest+json", "{\"name\":\"TV YouTube corner\",\"short_name\":\"TV YouTube\","
                     + "\"display\":\"standalone\",\"background_color\":\"#1d1a18\",\"theme_color\":\"#1d1a18\"}");
@@ -174,6 +179,19 @@ final class CornerServer {
             case "/pickstate":
                 send(out, "200 OK", "application/json", PhonePick.stateJson(tok));
                 break;
+            // The PC's Takeout loader (tools/takeout_loader.py): what is here, one photo in, done with a lot.
+            case "/takeout/have":
+                send(out, "200 OK", "text/plain; charset=utf-8", TakeoutReceiver.have(app));
+                break;
+            case "/takeout/upload":
+                send(out, "200 OK", "application/json", TakeoutReceiver.upload(app, file, pname, raw, length));
+                break;
+            case "/takeout/forget":
+                send(out, "200 OK", "application/json", TakeoutReceiver.forget(app, file));
+                break;
+            case "/takeout/flush":
+                send(out, "200 OK", "application/json", TakeoutReceiver.flush(app));
+                break;
             case "/state":
                 Commands now = active;
                 send(out, "200 OK", "application/json", now == null ? "{\"showing\":false}" : now.state());
@@ -181,6 +199,18 @@ final class CornerServer {
             default:
                 send(out, "404 Not Found", "text/plain", "Not found");
         }
+    }
+
+    /** One header line (ASCII up to CRLF), or null at the end of the stream. At most 8 KB. */
+    private static String readLine(java.io.InputStream in) throws IOException {
+        StringBuilder b = new StringBuilder();
+        int ch;
+        while ((ch = in.read()) >= 0) {
+            if (ch == '\n') break;
+            if (ch != 13) b.append((char) ch);   // drop the CR of CRLF
+            if (b.length() > 8192) throw new IOException("header too long");
+        }
+        return ch < 0 && b.length() == 0 ? null : b.toString();
     }
 
     private static void send(OutputStream out, String status, String type, String body) throws IOException {
