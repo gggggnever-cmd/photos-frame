@@ -122,9 +122,10 @@ final class Settings {
     // 28% of full power (PWM 72/255 at 0, light sensor on or off), so -10 … -70 keep the backlight at 0 and lower the
     // TV's Contrast to 90 … 30% of the mode's own, which dims the whites in the TV's processor.
     // Auto (asked the same night): follows the room's light, see RoomLight.
-    // -80 and -90 (asked 2026-12-01: -70 still too bright): contrast 20 and 10%; the whites dim further, the black floor stays.
+    // -80 … -100 (asked 2026-12-01: -70 still too bright, "the option to go to the lowest"): contrast 20, 10, 5% and the
+    // lowest the TV takes (1); the whites dim further, the black floor stays. -100 is shown as "-100 (lowest)".
     static final int TV_OWN = -1000, TV_AUTO = -2000;
-    static final int[] TV_BRIGHTNESS = {TV_OWN, TV_AUTO, -90, -80, -70, -60, -50, -40, -30, -20, -10, 0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100};
+    static final int[] TV_BRIGHTNESS = {TV_OWN, TV_AUTO, -100, -95, -90, -80, -70, -60, -50, -40, -30, -20, -10, 0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100};
     static final int DEFAULT_TV_BRIGHTNESS = 1;   // Auto
     // Saved as the value itself ("tv_bright"), so the list can grow; v0.45's index pref "tv_brightness" carries over.
     int tvBrightness() {
@@ -152,7 +153,7 @@ final class Settings {
         int v = TV_BRIGHTNESS[i];
         if (v == TV_OWN) return "TV's own";
         if (v == TV_AUTO) { int lux = RoomLight.lux(); return lux < 0 ? "Auto" : "Auto (now " + RoomLight.autoBrightness(lux) + ")"; }
-        return String.valueOf(v);
+        return v == -100 ? "-100 (lowest)" : String.valueOf(v);
     }
 
     // Colour tone while the photos show: the TV's colour temperatures (EnColorTmpType ordinals 2, 1, 0).

@@ -145,7 +145,7 @@ final class TvPicture {
     /** Worker thread: backlight and contrast for the brightness now. Returns that brightness. */
     private static int applyBrightness(Settings s, SharedPreferences p) throws Exception {
         int bright = s.tvBrightnessNow();
-        int contrast = p.getInt("photo_contrast", 100) * s.tvContrastPercent() / 100;
+        int contrast = Math.max(1, p.getInt("photo_contrast", 100) * s.tvContrastPercent() / 100);   // never 0: the picture would vanish
         exec("Contrast", contrast);
         int backlight = s.tvBacklight();
         exec("Backlight", backlight >= 0 ? backlight : p.getInt("tv_backlight", 0));
