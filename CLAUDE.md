@@ -366,7 +366,8 @@ Current version: **v0.55** (versionCode 55). Everything is on GitHub `main`.
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
 - [x] v0.55 (2026-12-02): **Takeout loader** for the whole Google Photos library (~100k; owner: "Yes, build it").
       PC: `tools/takeout_loader.py` watches Downloads for takeout-*.zip; per zip: photos only (videos skipped, HEIC only
-      with pillow-heif, "-edited" wins over its original, Trash skipped), date = original EXIF else Google's .json
+      with pillow-heif — owner's PC has 1.7.0, the newest that accepts the Pillow 12.3.0 Hermes pins; 1.9 pulls Pillow 13 —
+      "-edited" wins over its original, Trash skipped), date = original EXIF else Google's .json
       (UTC → PC local), album = album folder (not "Photos from YYYY", not "Untitled…"), the same photo in a year and an
       album folder sent once, sharpest of each 5 s burst kept (`--keep-bursts` to send all), shrunk to 1920x1440 q70
       with the date written into EXIF, named tk_<sha1 of the original, 16 hex>.jpg; deletes the zip when done. Skips
