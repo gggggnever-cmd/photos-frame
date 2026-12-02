@@ -358,6 +358,12 @@ Current version: **v0.54** (versionCode 54). Everything is on GitHub `main`.
       code is v0.39's, versionCode 41 so it installs over 40. He felt it hurt YouTube. Note for later: right after
       resuming on the reverted build the player still buffered ~10 s once, so the buffering may not have been the
       MediaSession; don't re-add voice without asking.
+- [x] adb test switches (2026-12-01, same v0.54 build number): `--ez test_export true` copies the photo(s) on screen into
+      /sdcard/Download/PhotosFrameExport via MediaStore (adb can't read the app's Android/data folder here) and logs the
+      library's count/bytes; `--es test_show <path>` shows an image full screen over the frame (any key closes; "off").
+      Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
+      each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
+      on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
 - [x] v0.54 (2026-12-01): Brightness also **-95 and -100 ("-100 (lowest)")**: contrast 5% and the TV's minimum (contrast
       never set below 1, so the picture can't vanish). Owner wanted "the option to go to the lowest". Installed while he
       was on -90; YouTube resumed at the same song.

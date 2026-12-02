@@ -1,5 +1,7 @@
 package com.gary.photosframe;
 
+import java.io.File;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -112,6 +114,8 @@ public class MainActivity extends Activity implements SettingsPanel.Host, PhotoM
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
+    private android.view.View testImage;   // adb test_show
+
     @Override protected void onResume() {
         super.onResume();
         // adb test: am start -n com.gary.photosframe/.MainActivity --ez test_art_reminder true
@@ -133,6 +137,51 @@ public class MainActivity extends Activity implements SettingsPanel.Host, PhotoM
         else if (tvpic != null && tvpic.contains("=")) {
             String[] kv = tvpic.split("=");
             TvPicture.testSet(kv[0], Integer.parseInt(kv[1].trim()));
+        }
+        // adb test (2026-12-01, file-size comparison): --ez test_export true copies the photo(s) on screen to
+        // /sdcard/Download/PhotosFrameExport (readable by adb pull).
+        if (getIntent().getBooleanExtra("test_export", false)) {
+            getIntent().removeExtra("test_export");
+            new Thread(() -> {
+                try {
+                    File[] all = Storage.photoDir(this).listFiles((d, n) -> n.endsWith(".jpg"));
+                    long total = 0;
+                    for (File f : all) total += f.length();
+                    android.util.Log.i("PhotosFrame", "library: " + all.length + " photos, " + total + " bytes");
+                    for (String id : frame.currentPhotos()) {
+                        if (!id.startsWith("file:")) continue;   // ids are "file:<path>" (placeholders are "asset:")
+                        File f = new File(id.substring(5));
+                        if (!f.exists()) { android.util.Log.i("PhotosFrame", "no file for " + id); continue; }
+                        // Into Download/ through MediaStore: adb can't read the app's own external folder on this TV.
+                        android.content.ContentValues v = new android.content.ContentValues();
+                        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "pf_" + f.getName().substring(0, 12) + ".jpg");
+                        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                        v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/PhotosFrameExport");
+                        android.net.Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                        try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { java.nio.file.Files.copy(f.toPath(), o); }
+                        android.util.Log.i("PhotosFrame", "exported " + f.getName() + " " + f.length());
+                    }
+                } catch (Exception e) { android.util.Log.w("PhotosFrame", "export failed: " + e); }
+            }).start();
+        }
+        // adb test (2026-12-01, quality comparison): --es test_show <readable path> shows that image full screen over the
+        // frame (the TV picture stays the frame's); any key closes it. "off" closes it too.
+        String show = getIntent().getStringExtra("test_show");
+        getIntent().removeExtra("test_show");
+        if (show != null) {
+            if (testImage != null) { root.removeView(testImage); testImage = null; }
+            if (!show.equals("off")) new Thread(() -> {
+                android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(show);
+                android.util.Log.i("PhotosFrame", "test_show " + show + (b == null ? " unreadable" : " " + b.getWidth() + "x" + b.getHeight()));
+                if (b != null) runOnUiThread(() -> {
+                    android.widget.ImageView v = new android.widget.ImageView(this);
+                    v.setBackgroundColor(0xFF000000);
+                    v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    v.setImageBitmap(b);
+                    root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+                    testImage = v;
+                });
+            }).start();
         }
         if (ArtKeyReminder.due(this, test)) {
             ArtKeyReminder.show(this, root);
@@ -166,6 +215,10 @@ public class MainActivity extends Activity implements SettingsPanel.Host, PhotoM
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (testImage != null) {   // adb test image showing: any key closes it
+            if (e.getRepeatCount() == 0) { root.removeView(testImage); testImage = null; }
+            return true;
+        }
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
         if (renaming != null) return super.onKeyDown(code, e);                   // the text box handles keys
         if (cornerCard != null) {   // the YouTube corner code: OK or Back closes it
