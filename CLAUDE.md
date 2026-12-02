@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.52** (versionCode 52). Everything is on GitHub `main`.
+Current version: **v0.53** (versionCode 53). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -358,6 +358,10 @@ Current version: **v0.52** (versionCode 52). Everything is on GitHub `main`.
       code is v0.39's, versionCode 41 so it installs over 40. He felt it hurt YouTube. Note for later: right after
       resuming on the reverted build the player still buffered ~10 s once, so the buffering may not have been the
       MediaSession; don't re-add voice without asking.
+- [x] v0.53 (2026-12-01): Brightness gains **-80 and -90** (contrast 20 / 10% of Movie's; owner: -70 still too bright).
+      Backlight stays at its floor, so only the whites dim; the black floor can't go lower. Installed; owner's -70 kept;
+      the look at -80/-90 not yet judged by the owner. Same day: owner's "TV on when I come home" works only sometimes
+      (phone-location routine); advised Alexa options (location trigger may be US-only; Echo "people detected"; sensors).
 - [x] v0.52 (2026-11-26): YouTube corner **"At the end of a playlist": Stop / Repeat (default) / Shuffle** (phone page,
       Display card; "corner" pref "repeat" 0-2; cmd repeat&a=N works with nothing playing). Uses the IFrame API's setLoop
       and setShuffle once the playlist has loaded, plus a fallback on ENDED at the last song (playVideoAt 0 / random; a lone
