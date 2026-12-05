@@ -63,6 +63,12 @@ public class AddPhotosActivity extends Activity {
     }
     private final List<Lot> lots = new ArrayList<>();   // add-photos thread only
 
+    // Back after the phone opened the code (2026-12-05: "scan, go back to my pictures, pick on the phone"): this
+    // screen closes but the add-photos thread keeps waiting for that one pick, then files it without asking the TV.
+    private volatile String waitingToken;    // the code whose pick is awaited right now, else null
+    private volatile boolean background;     // the screen is gone; finish this one pick, then stop
+    static final long LATE_CHOICE_MS = 10 * 60 * 1000;   // in the background, the phone may still choose this long
+
     private TextView queueLine;
     private PhotoLibrary library;
 
@@ -75,7 +81,10 @@ public class AddPhotosActivity extends Activity {
         start();
     }
 
-    @Override protected void onDestroy() { stopped = true; PhonePick.end(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (!background) { stopped = true; PhonePick.end(); }
+        super.onDestroy();
+    }
 
     @Override public boolean onKeyDown(int k, KeyEvent e) {
         if (canRetry && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) { start(); return true; }
@@ -154,7 +163,7 @@ public class AddPhotosActivity extends Activity {
         library = PhotoLibrary.get(this);
         int lastPick = 0;
         CornerServer.ensureRunning(this);   // the phone page for naming the album lives on the phone server
-        while (!stopped) {
+        while (!stopped && !background) {
             Picker picker = new Picker(auth);
             Picker.Session s = picker.create();
             boolean handedOver = false;
@@ -181,16 +190,25 @@ public class AddPhotosActivity extends Activity {
                                     + (warn == null ? "" : "\n\n" + warn), null);
                 }
                 boolean picked = false;
-                while (!stopped) {
-                    if (picker.isDone(s)) { picked = true; break; }
-                    if (System.currentTimeMillis() > s.timeoutAtMs) break;   // code too old: show a fresh one
-                    Thread.sleep(s.pollMs);
+                waitingToken = token;
+                try {
+                    while (!stopped) {
+                        if (picker.isDone(s)) { picked = true; break; }
+                        if (System.currentTimeMillis() > s.timeoutAtMs) break;   // code too old: show a fresh one
+                        Thread.sleep(s.pollMs);
+                    }
+                } finally { waitingToken = null; }
+                if (background && !picked) {   // left waiting and the code ran out: nothing to add
+                    Log.i("AddPhotos", "background pick: code expired with nothing picked");
+                    PhonePick.end(token);
+                    break;
                 }
                 if (stopped || !picked) continue;
                 show(null, "Reading your pick…", null, "", null);
                 List<Picker.Item> items = picker.photos(s);
-                PhonePick.Choice phone = PhonePick.picked(items.size());
-                if (items.isEmpty()) {   // Done with nothing chosen: no album, no name kept, a fresh code
+                PhonePick.Choice phone = PhonePick.picked(token, items.size());
+                if (items.isEmpty()) {
+                    if (background) { PhonePick.end(token); break; }   // Done with nothing chosen: no album, no name kept, a fresh code
                     show(null, "No photos were picked", null, "Nothing was added. A new code is coming.", null);
                     Thread.sleep(2500);
                     continue;
@@ -211,11 +229,30 @@ public class AddPhotosActivity extends Activity {
                 // Chosen on the phone before picking (a new album's name, or an album to add to): straight there.
                 if (!phone.isEmpty()) {
                     String where = apply(optionFor(phone, target), phone.name, target, s.id, items, clusters);
-                    PhonePick.done(where);
+                    PhonePick.done(token, where);
+                    if (background) { announce(items.size(), where); break; }
                     show(null, String.format("%,d", items.size()) + " photos go into " + where, null,
                             "Chosen on your phone. A new code is coming.", null);
                     Thread.sleep(2500);
                     continue;
+                }
+
+                // In the background there is no TV screen to ask on: the phone may still choose for a while
+                // (its page shows the same form after the pick), else the default, as Back on the TV's choice does.
+                if (background) {
+                    Target t0 = target;
+                    BatchChoice.Option o = options(target).get(0);
+                    String name = null;
+                    long until = System.currentTimeMillis() + LATE_CHOICE_MS;
+                    while (System.currentTimeMillis() < until && PhonePick.matches(token)) {
+                        PhonePick.Choice late = PhonePick.takeLate(token);
+                        if (!late.isEmpty()) { o = optionFor(late, t0); name = late.name; break; }
+                        Thread.sleep(1000);
+                    }
+                    String where = apply(o, name, target, s.id, items, clusters);
+                    PhonePick.done(token, where);
+                    announce(items.size(), where);
+                    break;
                 }
 
                 // Four small previews spread across the pick, so the owner recognises it.
@@ -233,7 +270,7 @@ public class AddPhotosActivity extends Activity {
                 ui.post(() -> openChoice(heading, covers, opts));
                 while (choosing && !stopped) {
                     // A choice sent from the phone while this screen asks counts as the answer.
-                    PhonePick.Choice late = PhonePick.takeLate();
+                    PhonePick.Choice late = PhonePick.takeLate(token);
                     if (!late.isEmpty()) {
                         chosenOption = optionFor(late, target);
                         chosenName = late.name;
@@ -243,7 +280,7 @@ public class AddPhotosActivity extends Activity {
                     }
                     Thread.sleep(300);
                 }
-                PhonePick.done(apply(chosenOption, chosenName, target, s.id, items, clusters));
+                PhonePick.done(token, apply(chosenOption, chosenName, target, s.id, items, clusters));
             } finally {
                 if (!handedOver) picker.delete(s);
             }
@@ -397,7 +434,21 @@ public class AddPhotosActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (choice.isOpen()) { choice.back(); return; }   // Back on the choice = the default (or out of typing)
+        String t = waitingToken;
+        if (t != null && PhonePick.opened(t)) {   // the phone is picking: keep waiting for it behind the frame
+            background = true;
+            Log.i("AddPhotos", "Back while the phone picks: waiting in the background");
+            android.widget.Toast.makeText(getApplicationContext(),
+                    "Keep picking on your phone. The photos are added when you tap Done.", android.widget.Toast.LENGTH_LONG).show();
+        }
         super.onBackPressed();
+    }
+
+    /** A background pick was filed: says so over the frame. */
+    private void announce(int n, String where) {
+        Log.i("AddPhotos", "background pick: " + n + " photos go to " + where);
+        ui.post(() -> android.widget.Toast.makeText(getApplicationContext(), String.format("%,d", n)
+                + (n == 1 ? " photo is" : " photos are") + " downloading into " + where, android.widget.Toast.LENGTH_LONG).show());
     }
 
     /** One screen: an optional QR code, a title, optional numbered steps, a paragraph, and an optional address. */

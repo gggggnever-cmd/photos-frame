@@ -16,6 +16,8 @@ import java.util.List;
  * - No pick (cancelled, code expired, Add photos closed) → the next code gets a new token and the note is dropped.
  * - It can be changed or cleared on the phone until Done; no choice means "ask on the TV as usual".
  * - After a pick without a choice the phone can still choose while the TV's choice screen is open.
+ * - Back on the TV after the phone opened the code (asked 2026-12-05): the pick carries on in the background; when
+ *   it is done the photos go where the phone said, or the phone can still choose for a while, else the usual default.
  * One pick at a time; every method is synchronized (the server's threads and the add-photos thread share it).
  */
 final class PhonePick {
@@ -34,6 +36,7 @@ final class PhonePick {
     private static String token = "", pickerUri = "", state = "closed", result = "", label = "";
     private static Choice choice = Choice.NONE, late = Choice.NONE;
     private static int count;
+    private static boolean opened;   // the phone has opened this code's page (so Back on the TV can leave it waiting)
 
     /** A new code is on the TV: a fresh token, no choice yet. Returns the token for the QR's address. */
     static synchronized String begin(String uri) {
@@ -43,21 +46,37 @@ final class PhonePick {
         token = b.toString();
         pickerUri = uri;
         state = "waiting";
-        choice = Choice.NONE; late = Choice.NONE; result = ""; label = ""; count = 0;
+        choice = Choice.NONE; late = Choice.NONE; result = ""; label = ""; count = 0; opened = false;
         return token;
     }
 
     /** Add photos closed: the old page says so. */
     static synchronized void end() { state = "closed"; choice = Choice.NONE; late = Choice.NONE; }
 
-    /** The TV got the pick. Returns what the phone chose beforehand (NONE if nothing). */
-    static synchronized Choice picked(int n) { count = n; state = n == 0 ? "empty" : "picked"; return choice; }
+    /** Closes it only if this is still the current code (a pick finishing in the background after a newer code). */
+    static synchronized void end(String t) { if (matches(t)) end(); }
 
-    /** The batch went somewhere (shown on the phone). */
-    static synchronized void done(String where) { result = where; state = "done"; }
+    /** True once the phone has opened this code's page. */
+    static synchronized boolean opened(String t) { return matches(t) && opened; }
 
-    /** A choice sent from the phone after the pick, while the TV asks; taken once. */
-    static synchronized Choice takeLate() { Choice c = late; late = Choice.NONE; return c; }
+    /**
+     * The TV got the pick of code t. Returns what the phone chose beforehand (NONE if nothing, or if a newer code
+     * has replaced t: the phone then shows that one).
+     */
+    static synchronized Choice picked(String t, int n) {
+        if (!matches(t)) return Choice.NONE;
+        count = n; state = n == 0 ? "empty" : "picked";
+        return choice;
+    }
+
+    /** The batch of code t went somewhere (shown on the phone). */
+    static synchronized void done(String t, String where) { if (matches(t)) { result = where; state = "done"; } }
+
+    /** A choice sent from the phone after the pick of code t, while the TV asks; taken once. */
+    static synchronized Choice takeLate(String t) {
+        if (!matches(t)) return Choice.NONE;
+        Choice c = late; late = Choice.NONE; return c;
+    }
 
     static synchronized boolean matches(String t) { return !t.isEmpty() && t.equals(token); }
 
@@ -90,7 +109,12 @@ final class PhonePick {
         } catch (Exception e) { return "{\"state\":\"old\"}"; }
     }
 
-    static synchronized String pickerUri(String t) { return matches(t) ? pickerUri : ""; }
+    /** For the phone page (only the page asks): also marks the code as opened. */
+    static synchronized String pickerUri(String t) {
+        if (!matches(t)) return "";
+        opened = true;
+        return pickerUri;
+    }
 
     /** Trims, folds runs of spaces, drops control characters, at most MAX_NAME characters. */
     static String clean(String raw) {

@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.55** (versionCode 55). Everything is on GitHub `main`.
+Current version: **v0.56** (versionCode 56). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -364,6 +364,12 @@ Current version: **v0.55** (versionCode 55). Everything is on GitHub `main`.
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
+- [x] v0.56 (2026-12-05): **Back while the phone picks** (owner: "scan the code, go back to my pictures, finish on the
+      phone"). If the phone has opened the code's page (PhonePick.opened, set when /pick is served), Back on the QR
+      screen closes it but the add-photos thread keeps waiting for that one pick: phone's prior choice, else a late
+      choice from the phone page for up to 10 min, else the default target; then a toast over the frame and the
+      thread ends. Back before scanning still cancels. PhonePick picked/done/takeLate/end take the token, so a newer
+      code isn't disturbed by a background pick. Installed (music resumed); the real phone pick not yet tried.
 - [x] v0.55 (2026-12-02): **Takeout loader** for the whole Google Photos library (~100k; owner: "Yes, build it").
       PC: `tools/takeout_loader.py` watches Downloads for takeout-*.zip; per zip: photos only (videos skipped, HEIC only
       with pillow-heif — owner's PC has 1.7.0, the newest that accepts the Pillow 12.3.0 Hermes pins; 1.9 pulls Pillow 13 —
