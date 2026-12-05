@@ -1,8 +1,6 @@
 package com.gary.photosframe.sender;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.Service;
 import android.content.ClipData;
 import android.content.Intent;
@@ -12,150 +10,92 @@ import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
 
-import org.json.JSONObject;
-
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Sends shared photos to the TV one at a time, in the background with a progress notification, so the owner can
- * leave Google Photos while a few hundred go over. Each share is one job; jobs run in order.
+ * Foreground work started from the app's own screen (allowed while it is visible):
+ * - ADD: right after a share, makes each photo TV-sized and puts it in the Queue (Google Photos' permission to read
+ *   a shared photo doesn't last), then tries the TV at once and leaves the rest to SendJob.
+ * - SEND_NOW: the "Send now" button.
  */
 public class SendService extends Service {
-    static final String EXTRA_ALBUM_NAME = "albumName", EXTRA_ALBUM_KEY = "albumKey";
-    private static final String CHANNEL = "send";
-    private static final int ONGOING = 1;
+    static final String ADD = "add", SEND_NOW = "sendNow";
+    static final String EXTRA_ALBUM_NAME = "albumName", EXTRA_ALBUM_KEY = "albumKey", EXTRA_ALBUM_LABEL = "albumLabel";
     private static final long MAX_ORIGINAL = 80L * 1024 * 1024;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private int jobs;
-    private NotificationManager nm;
 
     @Override public IBinder onBind(Intent i) { return null; }
 
-    @Override public void onCreate() {
-        super.onCreate();
-        nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Sending to the TV", NotificationManager.IMPORTANCE_LOW));
-    }
-
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        Notification n = note("Getting ready to send to the TV…", 0, 0, true);
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ONGOING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(ONGOING, n);
-        if (intent == null || intent.getClipData() == null) { finishJob(); return START_NOT_STICKY; }
-        List<Uri> uris = new ArrayList<>();
-        ClipData clip = intent.getClipData();
-        for (int i = 0; i < clip.getItemCount(); i++) if (clip.getItemAt(i).getUri() != null) uris.add(clip.getItemAt(i).getUri());
-        String name = intent.getStringExtra(EXTRA_ALBUM_NAME), key = intent.getStringExtra(EXTRA_ALBUM_KEY);
+        Notification n = Notes.progress(this, "Photos for the TV…", 0, 0);
+        Notes.nm(this);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(Notes.ONGOING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        else startForeground(Notes.ONGOING, n);
         synchronized (this) { jobs++; }
-        worker.execute(() -> { try { send(uris, name, key); } finally { finishJob(); } });
+        final Intent in = intent;
+        worker.execute(() -> {
+            try {
+                if (in != null && ADD.equals(in.getAction())) add(in);
+                sendNow();
+            } catch (RuntimeException e) {
+                Log.w("SendService", "failed: " + e);
+            } finally { finishJob(); }
+        });
         return START_NOT_STICKY;
     }
 
     private synchronized void finishJob() {
-        if (jobs > 0) jobs--;
-        if (jobs == 0) { stopForeground(STOP_FOREGROUND_DETACH); stopSelf(); }
+        if (--jobs <= 0) { jobs = 0; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
     }
 
-    private void send(List<Uri> uris, String albumName, String albumKey) {
-        Tv tv = Tv.saved(this);
-        if (tv == null) { done("Not connected to the TV", "Open the phone remote page and tap Connect this phone."); return; }
-        int total = uris.size(), sent = 0, already = 0, failed = 0;
-        String problem = null;
-        File tmp = new File(getCacheDir(), "send.jpg");
-        try {
-            // What the TV has: names, and the taken second + shape of each (photos added with the picker).
-            Set<String> names = new HashSet<>();
-            Map<Long, List<Float>> byTime = new HashMap<>();
-            for (String line : tv.get("/takeout/have", 120000).split("\n")) {
-                String[] p = line.split("\t");
-                if (p.length < 3) continue;
-                names.add(p[0]);
-                try {
-                    long t = Long.parseLong(p[1]);
-                    if (t >= 0) byTime.computeIfAbsent(t, x -> new ArrayList<>()).add(Float.parseFloat(p[2]));
-                } catch (NumberFormatException ignored) { }
-            }
-            for (int i = 0; i < total; i++) {
-                nm.notify(ONGOING, note("Sending to the TV: " + (i + 1) + " of " + total, i, total, true));
-                try {
-                    byte[] original;
-                    try (InputStream in = getContentResolver().openInputStream(uris.get(i))) {
-                        if (in == null) throw new IOException("can't open");
-                        original = Tv.readAll(in);
-                    }
-                    if (original.length > MAX_ORIGINAL) throw new IOException("too big");
-                    Shrink s = new Shrink(original);
-                    boolean have = names.contains(s.name);
-                    if (!have && s.takenSeconds() >= 0) {   // added with the picker before: same second, same shape
-                        List<Float> shapes = byTime.get(s.takenSeconds());
-                        if (shapes != null) for (float a : shapes) if (Math.abs(a - s.aspect) < 0.03f) { have = true; break; }
-                        if (have) { already++; continue; }
-                    }
-                    JSONObject r = with3Tries(tv, s.name, have ? null : s.jpeg(tmp), albumName, albumKey);
-                    if (r.optBoolean("ok")) {
-                        if (have || r.optBoolean("already")) already++; else sent++;
-                        names.add(s.name);
-                    } else if (r.optBoolean("full")) {
-                        problem = r.optString("error", "The TV is full.");
-                        failed += total - i;
-                        break;
-                    } else {
-                        failed++;
-                        problem = r.optString("error", "");
-                    }
-                } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                    Log.w("SendService", "photo " + i + ": " + e);
-                    failed++;
-                    if (e instanceof IOException && e.getMessage() != null && e.getMessage().contains("Connect")) { problem = e.getMessage(); failed += total - i - 1; break; }
+    private void add(Intent in) {
+        ClipData clip = in.getClipData();
+        if (clip == null) return;
+        List<Uri> uris = new ArrayList<>();
+        for (int i = 0; i < clip.getItemCount(); i++) if (clip.getItemAt(i).getUri() != null) uris.add(clip.getItemAt(i).getUri());
+        String name = in.getStringExtra(EXTRA_ALBUM_NAME), key = in.getStringExtra(EXTRA_ALBUM_KEY), label = in.getStringExtra(EXTRA_ALBUM_LABEL);
+        File tmp = new File(getCacheDir(), "shrink.jpg");
+        int ok = 0, bad = 0;
+        for (int i = 0; i < uris.size(); i++) {
+            Notes.nm(this).notify(Notes.ONGOING, Notes.progress(this, "Getting photos ready: " + (i + 1) + " of " + uris.size(), i, uris.size()));
+            try {
+                byte[] original;
+                try (InputStream s = getContentResolver().openInputStream(uris.get(i))) {
+                    if (s == null) throw new IOException("can't open");
+                    original = Tv.readAll(s);
                 }
-            }
-            try { tv.get("/takeout/flush", 120000); } catch (IOException ignored) { }
-        } catch (IOException e) {
-            done("Can't reach the TV", "Is the TV on, and is this phone on the home Wi-Fi? " + (e.getMessage() == null ? "" : e.getMessage()));
-            return;
-        } finally { tmp.delete(); }
-
-        StringBuilder b = new StringBuilder();
-        if (already > 0) b.append(already).append(" were already on the TV. ");
-        if (failed > 0) b.append(failed).append(" couldn't be sent. ");
-        if (problem != null && !problem.isEmpty()) b.append(problem);
-        done(sent + (sent == 1 ? " photo" : " photos") + " sent to the TV", b.toString().trim());
-    }
-
-    private static JSONObject with3Tries(Tv tv, String name, byte[] jpeg, String albumName, String albumKey) throws IOException {
-        IOException last = null;
-        for (int t = 0; t < 3; t++) {
-            try { return tv.upload(name, jpeg, albumName, albumKey); }
-            catch (IOException e) {
-                last = e;
-                if (e.getMessage() != null && e.getMessage().contains("Connect")) throw e;
-                try { Thread.sleep(3000L * (t + 1)); } catch (InterruptedException ie) { throw e; }
+                if (original.length > MAX_ORIGINAL) throw new IOException("too big");
+                Shrink sh = new Shrink(original);
+                if (!Queue.has(this, sh.name)) Queue.add(this, sh, sh.jpeg(tmp), name, key, label);
+                ok++;
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w("SendService", "photo " + i + ": " + e);
+                bad++;
             }
         }
-        throw last;
+        tmp.delete();
+        SendJob.schedule(this);
+        Log.i("SendService", "queued " + ok + (bad > 0 ? ", " + bad + " unreadable" : ""));
+        if (bad > 0) Notes.show(this, bad + (bad == 1 ? " photo" : " photos") + " couldn't be read", "The others are on their way to the TV.");
     }
 
-    private void done(String title, String text) {
-        Notification.Builder b = new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload_done)
-                .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true);
-        nm.notify((int) (System.currentTimeMillis() & 0xffffff) + 2, b.build());
-    }
-
-    private Notification note(String title, int done, int total, boolean ongoing) {
-        Notification.Builder b = new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setContentTitle(title).setOngoing(ongoing).setOnlyAlertOnce(true);
-        if (total > 0) b.setProgress(total, done, false);
-        return b.build();
+    private void sendNow() {
+        int waiting = Queue.count(this);
+        if (waiting == 0) return;
+        Sender.Result r = Sender.drain(this, Long.MAX_VALUE, (done, total) ->
+                Notes.nm(this).notify(Notes.ONGOING, Notes.progress(this, "Sending to the TV: " + (done + 1) + " of " + total, done, total)));
+        Notes.result(this, r);
+        if (!r.reached && !r.busy)
+            Notes.show(this, r.left + (r.left == 1 ? " photo is" : " photos are") + " ready for the TV",
+                    "They go over by themselves when this phone is on the home Wi-Fi and the TV is on.");
+        if (r.left == 0) SendJob.cancel(this); else SendJob.schedule(this);
     }
 }

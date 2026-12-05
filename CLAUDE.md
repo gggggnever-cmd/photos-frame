@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.57** (versionCode 57). Everything is on GitHub `main`.
+Current version: **v0.58** (versionCode 58; phone app 1.1). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -364,7 +364,18 @@ Current version: **v0.57** (versionCode 57). Everything is on GitHub `main`.
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
-- [ ] v0.57 (2026-12-05, built, NOT installed yet): **Share from Google Photos** (owner: "select the photos in Google
+- [ ] v0.58 (2026-12-05, built, TV install pending; phone app 1.1): **share anywhere, sent when home** (owner: "it just tags
+      it… once I connect the TV, the TV pulls"). Sharing no longer needs the TV: SendService (started from the share
+      screen, so the FGS start is allowed) makes each photo TV-sized at once into files/queue (<tk>.jpg + .meta written
+      last; Google Photos' read grant doesn't last) and tries the TV; SendJob (JobScheduler, unmetered network: a
+      one-off "soon" job plus a 15-min persisted periodic one while anything waits; 8-min runs) sends the rest.
+      Albums offered from a cache refreshed on Connect and on every send. App icon screen: "N waiting" + Send now.
+      An album key that no longer exists falls back to an album of its name. Needs ACCESS_NETWORK_STATE (jobs with a
+      network constraint throw without it: found on the emulator). Tested on the PC's emulator (plainphone AVD) with
+      the real Google Photos share sheet: TV unreachable → queued + "2 photos are ready"; Connect to the real TV →
+      job sent both in seconds (portrait upright, dates kept), "2 photos added to the TV"; test photos then forgotten.
+      Not tested: choosing an existing album (would have changed the owner's albums), Samsung's job delays.
+- [x] v0.57 (2026-12-05, installed): **Share from Google Photos** (owner: "select the photos in Google
       Photos itself and share it out"). New module `phone/` (com.gary.photosframe.sender, ~21 KB, no libraries, minSdk 26):
       "Photos Frame TV" in the Share menu for images → choose By date / New album / an album from the TV
       (`/takeout/albums`) → SendService (foreground, dataSync) shrinks each like the Takeout loader (upright, 1920x1440

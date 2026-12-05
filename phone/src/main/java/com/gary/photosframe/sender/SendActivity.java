@@ -36,7 +36,7 @@ public class SendActivity extends Activity {
     private LinearLayout box;
     private RadioGroup where;
     private EditText newName;
-    private final List<String> keys = new ArrayList<>();   // per radio id - 100: an album key
+    private final List<String> keys = new ArrayList<>(), labels = new ArrayList<>();   // per radio id - 100: album key, name
     private final List<Uri> uris = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
@@ -67,7 +67,7 @@ public class SendActivity extends Activity {
         }
         if (uris.isEmpty()) { about(); return; }
         if (Tv.saved(this) == null) {
-            message("Connect this phone first", "On the TV press ▲ and choose YouTube corner. Scan the code with this phone, "
+            message("Connect this phone first", "At home, on the TV press ▲ and choose YouTube corner. Scan the code with this phone, "
                     + "then on the page that opens tap “Connect this phone” under Send photos. Then share again.");
             return;
         }
@@ -79,14 +79,35 @@ public class SendActivity extends Activity {
         String tv = u.getQueryParameter("tv"), k = u.getQueryParameter("k");
         if (tv == null || k == null || !tv.startsWith("http://")) { message("That link didn't work", "Open the phone remote page again and tap Connect."); return; }
         Tv.save(this, tv, k);
-        message("Connected to the TV ✔", "Now in Google Photos select photos, tap Share and choose Photos Frame TV.");
+        new Thread(() -> Tv.refreshAlbums(this, Tv.saved(this))).start();   // so the album list works away from home
+        if (Queue.count(this) > 0) SendJob.schedule(this);
+        message("Connected to the TV ✔", "Now in Google Photos select photos, tap Share and choose Photos Frame TV. Anywhere, any time: they reach the TV when you're home.");
     }
 
+    /** Opened from the app icon or a notification: what is waiting, and Send now. */
     private void about() {
         boolean on = Tv.saved(this) != null;
-        message(on ? "Ready to send photos" : "Not connected yet", on
-                ? "In Google Photos select photos (as many as you like), tap Share, then choose Photos Frame TV."
-                : "On the TV press ▲ and choose YouTube corner. Scan the code with this phone, then tap “Connect this phone”.");
+        int waiting = Queue.count(this);
+        if (!on) {
+            message("Not connected yet", "On the TV press ▲ and choose YouTube corner. Scan the code with this phone, "
+                    + "then tap “Connect this phone” under Send photos from Google Photos.");
+            return;
+        }
+        if (waiting == 0) {
+            message("Ready", "In Google Photos select photos, tap Share and choose Photos Frame TV. You can do it anywhere; "
+                    + "they go to the TV by themselves when this phone is home and the TV is on.");
+            return;
+        }
+        box.addView(text(waiting + (waiting == 1 ? " photo is" : " photos are") + " waiting for the TV", 22, INK, true));
+        TextView t = text(String.format(java.util.Locale.US, "%.0f MB on this phone until they are sent. They go by themselves "
+                + "on the home Wi-Fi with the TV on (Samsung may wait a few minutes).", Queue.bytes(this) / 1048576.0), 16, SOFT, false);
+        t.setPadding(0, dp(10), 0, 0);
+        box.addView(t);
+        box.addView(button("Send now", v -> {
+            Intent s = new Intent(this, SendService.class).setAction(SendService.SEND_NOW);
+            startForegroundService(s);
+            finish();
+        }));
     }
 
     private void message(String title, String body) {
@@ -114,56 +135,50 @@ public class SendActivity extends Activity {
         newName.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         newName.setVisibility(View.GONE);
         box.addView(newName);
-        TextView loading = text("Getting the TV's albums…", 13, SOFT, false);
-        box.addView(loading);
         where.setOnCheckedChangeListener((g, id) -> {
             newName.setVisibility(id == 2 ? View.VISIBLE : View.GONE);
             if (id == 2) newName.requestFocus();
         });
+        // The TV's albums as last seen (sharing works away from home, so no waiting for the TV here).
+        try {
+            JSONArray a = new JSONArray(Tv.cachedAlbums(this));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                keys.add(o.getString("key"));
+                labels.add(o.getString("name"));
+                where.addView(radio(100 + i, "Add to " + o.getString("name") + "  ·  " + o.getInt("count") + " photos"));
+            }
+        } catch (Exception ignored) { }
         where.check(1);
-        Button send = button("Send to the TV", v -> start());
-        box.addView(send);
-
-        new Thread(() -> {
-            String json = null;
-            try { json = Tv.saved(this).get("/takeout/albums", 10000); } catch (Exception ignored) { }
-            final String j = json;
-            runOnUiThread(() -> {
-                if (isFinishing()) return;
-                if (j == null) { loading.setText("Can't reach the TV right now. Is it on, and is this phone on the home Wi-Fi? You can still send; it tries again."); return; }
-                box.removeView(loading);
-                try {
-                    JSONArray a = new JSONArray(j);
-                    for (int i = 0; i < a.length(); i++) {
-                        JSONObject o = a.getJSONObject(i);
-                        keys.add(o.getString("key"));
-                        where.addView(radio(100 + i, "Add to " + o.getString("name") + "  ·  " + o.getInt("count") + " photos"));
-                    }
-                } catch (Exception ignored) { }
-            });
-        }).start();
+        box.addView(button("Add", v -> start()));
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0)
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);   // to say when they arrive
     }
 
     private void start() {
         int id = where.getCheckedRadioButtonId();
-        String name = "", key = "";
+        String name = "", key = "", label = "";
         if (id == 2) {
             name = newName.getText().toString().trim();
             if (name.isEmpty()) { newName.setError("Type a name"); return; }
-        } else if (id >= 100) key = keys.get(id - 100);
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != 0)
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);   // for the progress line
-        Intent s = new Intent(this, SendService.class);
+        } else if (id >= 100) { key = keys.get(id - 100); label = labels.get(id - 100); }
+        Intent s = new Intent(this, SendService.class).setAction(SendService.ADD);
         ClipData clip = ClipData.newRawUri("photos", uris.get(0));
         for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
         s.setClipData(clip);
         s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         s.putExtra(SendService.EXTRA_ALBUM_NAME, name);
         s.putExtra(SendService.EXTRA_ALBUM_KEY, key);
-        startForegroundService(s);
-        box.removeAllViews();
-        message("Sending " + uris.size() + (uris.size() == 1 ? " photo" : " photos"),
-                "You can leave this screen. Progress shows in the notifications; the photos appear on the TV as they arrive.");
+        s.putExtra(SendService.EXTRA_ALBUM_LABEL, label);
+        try {
+            startForegroundService(s);
+        } catch (SecurityException e) {   // the sharing app didn't let us read them
+            box.removeAllViews();
+            message("Couldn't get these photos", "The app that shared them didn't allow it. Try sharing from Google Photos.");
+            return;
+        }
+        android.widget.Toast.makeText(this, "Added. They go to the TV when you're home.", android.widget.Toast.LENGTH_LONG).show();
+        finish();
     }
 
     private RadioButton radio(int id, String label) {

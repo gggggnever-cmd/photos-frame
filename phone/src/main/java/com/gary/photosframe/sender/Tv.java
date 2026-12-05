@@ -33,6 +33,13 @@ final class Tv {
         prefs(ctx).edit().putString("tv", base).putString("key", key).apply();
     }
 
+    /** The TV's albums as last seen ([{key, name, count, label}] JSON), so sharing works away from home. */
+    static String cachedAlbums(Context ctx) { return prefs(ctx).getString("albums", "[]"); }
+
+    static void refreshAlbums(Context ctx, Tv tv) {
+        try { prefs(ctx).edit().putString("albums", tv.get("/takeout/albums", 8000)).apply(); } catch (IOException ignored) { }
+    }
+
     private static SharedPreferences prefs(Context ctx) { return ctx.getSharedPreferences("tv", Context.MODE_PRIVATE); }
 
     String url(String path, String... params) {
