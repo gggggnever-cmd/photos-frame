@@ -157,6 +157,7 @@ summary svg{width:18px;height:18px;color:var(--mute);transition:transform .25s v
 details[open] summary svg{transform:rotate(180deg)}
 ol{margin:0;padding:2px 2px 16px 22px;color:#cfc8bc;font-size:14.5px;line-height:1.5}
 li{margin-bottom:9px;padding-left:2px} li::marker{color:var(--mute)} li b{color:var(--ink);font-weight:600}
+ol a{color:var(--accent);text-decoration:none} ol a b{color:var(--accent)}
 
 /* Nothing playing: the link box moves up under the card, and the controls that need a video step back */
 .idle .link{order:-1} .idle header{order:-3} .idle .banner{order:-3} .idle .now{order:-2}
@@ -266,6 +267,18 @@ li{margin-bottom:9px;padding-left:2px} li::marker{color:var(--mute)} li b{color:
 
 <button class="close" data-c="close"><svg><use href="#i-x"/></svg>Close the corner</button>
 
+<!-- 2026-12-05: the phone app that puts "Photos Frame TV" in Google Photos' Share menu (the phone module). -->
+<details class="card">
+  <summary>Send photos from Google Photos<svg><use href="#i-chevron"/></svg></summary>
+  <ol>
+    <li><a id="getApp" href="#"><b>Get the phone app</b></a> (once). Open the downloaded file and tap <b>Install</b>;
+      if the phone asks, allow installing from Chrome.</li>
+    <li><a id="connectApp" href="#"><b>Connect this phone</b></a> (once). The app says “Connected to the TV”.</li>
+    <li>In Google Photos select photos, tap <b>Share</b>, choose <b>Photos Frame TV</b>, pick an album, tap <b>Send</b>.
+      They go over the home Wi-Fi; progress shows in the notifications.</li>
+  </ol>
+</details>
+
 <details class="card">
   <summary>How to use<svg><use href="#i-chevron"/></svg></summary>
   <ol>
@@ -286,6 +299,11 @@ var K = __KEY__;
 var OFFLINE = 'Can’t reach the TV. Is the frame on, and is this phone on the home Wi-Fi?';
 
 function $(id) { return document.getElementById(id); }
+
+// The phone app: downloaded from this TV, and connected by handing it this TV's address and key.
+$('getApp').href = '/phone-app.apk?k=' + encodeURIComponent(K);
+$('connectApp').href = 'intent://connect?tv=' + encodeURIComponent(location.origin) + '&k=' + encodeURIComponent(K)
+    + '#Intent;scheme=photosframe;package=com.gary.photosframe.sender;end';
 
 // ---- Talking to the TV ------------------------------------------------------------------------------
 // A request that gives up after 6 s, so a TV that is off shows a message instead of hanging.

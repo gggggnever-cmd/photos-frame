@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+// The phone's side of "Share to Photos Frame" (asked 2026-12-05): appears in Google Photos' Share menu and sends the
+// chosen photos to the TV over the home Wi-Fi. Built into the TV app's assets; the phone downloads it from the TV.
+android {
+    namespace 'com.gary.photosframe.sender'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.gary.photosframe.sender'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug   // personal sideload, like the TV app
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

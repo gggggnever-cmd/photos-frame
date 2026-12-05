@@ -125,7 +125,7 @@ final class CornerServer {
         String path = target, query = "";
         int q = target.indexOf('?');
         if (q >= 0) { path = target.substring(0, q); query = target.substring(q + 1); }
-        String k = "", c = "", a = "", who = "", charging = "", tok = "", pname = "", palbum = "", file = "";
+        String k = "", c = "", a = "", who = "", charging = "", tok = "", pname = "", palbum = "", file = "", akey = "";
         for (String kv : query.split("&")) {
             int eq = kv.indexOf('=');
             if (eq < 0) continue;
@@ -134,6 +134,7 @@ final class CornerServer {
             else if (name.equals("who")) who = value; else if (name.equals("charging")) charging = value;
             else if (name.equals("s")) tok = value; else if (name.equals("name")) pname = value;
             else if (name.equals("album")) palbum = value; else if (name.equals("file")) file = value;
+            else if (name.equals("key")) akey = value;
         }
         OutputStream out = s.getOutputStream();
         if (!path.startsWith("/takeout/")) Log.i("CornerServer", "request " + path + (c.isEmpty() ? "" : " " + c) + (key.equals(k) ? "" : " (no or wrong key)"));
@@ -184,8 +185,18 @@ final class CornerServer {
                 send(out, "200 OK", "text/plain; charset=utf-8", TakeoutReceiver.have(app));
                 break;
             case "/takeout/upload":
-                send(out, "200 OK", "application/json", TakeoutReceiver.upload(app, file, pname, raw, length));
+                send(out, "200 OK", "application/json", TakeoutReceiver.upload(app, file, pname, akey, raw, length));
                 break;
+            case "/takeout/albums":
+                send(out, "200 OK", "application/json", TakeoutReceiver.albums(app));
+                break;
+            case "/phone-app.apk": {   // the phone's "Share to Photos Frame" app, built into this one (assets)
+                byte[] apk = PhonePage.bytes(app, "phone-app.apk");
+                if (apk == null) send(out, "404 Not Found", "text/plain", "The phone app isn't in this build.");
+                else send(out, "200 OK", "application/vnd.android.package-archive", apk,
+                        "Content-Disposition: attachment; filename=\"PhotosFrameSender.apk\"\r\n");
+                break;
+            }
             case "/takeout/forget":
                 send(out, "200 OK", "application/json", TakeoutReceiver.forget(app, file));
                 break;
@@ -214,9 +225,12 @@ final class CornerServer {
     }
 
     private static void send(OutputStream out, String status, String type, String body) throws IOException {
-        byte[] b = body.getBytes(StandardCharsets.UTF_8);
+        send(out, status, type, body.getBytes(StandardCharsets.UTF_8), "");
+    }
+
+    private static void send(OutputStream out, String status, String type, byte[] b, String extraHeaders) throws IOException {
         out.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + b.length
-                + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                + "\r\nCache-Control: no-store\r\nConnection: close\r\n" + extraHeaders + "\r\n").getBytes(StandardCharsets.UTF_8));
         out.write(b);
         out.flush();
     }
@@ -267,6 +281,15 @@ final class CornerServer {
                     + "div{background:#292522;border:1px solid rgba(241,237,228,.09);border-radius:20px;padding:18px;color:#cfc8bc}"
                     + "b{color:#f1ede4}</style></head><body><p class=e>Photos Frame</p><h1>YouTube corner</h1><div>"
                     + html + "</div></body></html>";
+        }
+
+        static byte[] bytes(Context ctx, String name) {
+            try (java.io.InputStream in = ctx.getAssets().open(name)) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+                return out.toByteArray();
+            } catch (IOException e) { return null; }
         }
 
         private static String asset(Context ctx, String name) {

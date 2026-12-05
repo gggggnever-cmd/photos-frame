@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gold picture frame on dark, like the TV app's colours. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#1D1A18" android:pathData="M8,0h32a8,8 0,0 1,8 8v32a8,8 0,0 1,-8 8h-32a8,8 0,0 1,-8 -8v-32a8,8 0,0 1,8 -8z" />
+    <path android:fillColor="#E6C08A" android:pathData="M9,12h30v24h-30zM12,15v18h24v-18z" />
+    <path android:fillColor="#E6C08A" android:pathData="M14,31l6,-8l4,5l3,-3l7,6z" />
+</vector>

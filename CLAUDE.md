@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.56** (versionCode 56). Everything is on GitHub `main`.
+Current version: **v0.57** (versionCode 57). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -364,6 +364,15 @@ Current version: **v0.56** (versionCode 56). Everything is on GitHub `main`.
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
+- [ ] v0.57 (2026-12-05, built, NOT installed yet): **Share from Google Photos** (owner: "select the photos in Google
+      Photos itself and share it out"). New module `phone/` (com.gary.photosframe.sender, ~21 KB, no libraries, minSdk 26):
+      "Photos Frame TV" in the Share menu for images → choose By date / New album / an album from the TV
+      (`/takeout/albums`) → SendService (foreground, dataSync) shrinks each like the Takeout loader (upright, 1920x1440
+      q70, EXIF date kept, tk_<sha1> name), skips what the TV has (name, or picker photo with same second+shape) and
+      POSTs to `/takeout/upload` (new `key` param: album:<id> or a named trip, which becomes an album). Built into the
+      TV APK as assets/phone-app.apk (app/build.gradle copyPhoneApk); served at `/phone-app.apk` (key needed). Phone
+      remote page: "Send photos from Google Photos" card with Get the phone app + Connect this phone (intent:// link
+      with the TV's address and key). Not yet run on a phone.
 - [x] v0.56 (2026-12-05): **Back while the phone picks** (owner: "scan the code, go back to my pictures, finish on the
       phone"). If the phone has opened the code's page (PhonePick.opened, set when /pick is served), Back on the QR
       screen closes it but the add-photos thread keeps waiting for that one pick: phone's prior choice, else a late

@@ -6,8 +6,8 @@ android {
         applicationId 'com.gary.photosframe'
         minSdk 28
         targetSdk 34
-        versionCode 56
-        versionName '0.56'
+        versionCode 57
+        versionName '0.57'
         // The TV runs 32-bit ARM; leave out ML Kit's other chips (keeps the app ~30 MB smaller).
         ndk { abiFilters 'armeabi-v7a' }
     }
@@ -31,3 +31,15 @@ dependencies {
     implementation 'org.tensorflow:tensorflow-lite-task-vision:0.4.4'
     testImplementation 'junit:junit:4.13.2'
 }
+
+// The phone's "Share to Photos Frame" app (module :phone) rides inside this one as an asset, so the phone can
+// download it from the TV's phone page (/phone-app.apk). Rebuilt with every TV build.
+def phoneApkDir = layout.buildDirectory.dir('generated/phoneApk')
+tasks.register('copyPhoneApk', Copy) {
+    dependsOn ':phone:assembleRelease'
+    from(project(':phone').layout.buildDirectory.file('outputs/apk/release/phone-release.apk'))
+    into phoneApkDir
+    rename { 'phone-app.apk' }
+}
+android.sourceSets.main.assets.srcDirs += phoneApkDir
+tasks.named('preBuild') { dependsOn 'copyPhoneApk' }

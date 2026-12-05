@@ -37,7 +37,14 @@ final class TakeoutReceiver {
 
     static synchronized String have(Context app) { return PhotoLibrary.get(app).haveList(); }
 
-    static synchronized String upload(Context app, String file, String rawAlbum, InputStream in, long length) {
+    /** The albums and named trips the phone app offers: [{key, name, count, label}], newest first. */
+    static synchronized String albums(Context app) { return PhonePick.albumsJson(PhotoLibrary.get(app).namedChoices()); }
+
+    /**
+     * rawAlbum: an album by name (created if new). key: an existing album or named trip from albums() ("album:<id>" or
+     * "start~end"; a trip becomes an album of the same name so photos from other dates can join it). key wins.
+     */
+    static synchronized String upload(Context app, String file, String rawAlbum, String key, InputStream in, long length) {
         try {
             PhotoLibrary library = PhotoLibrary.get(app);
             File dir = Storage.photoDir(app), dest = new File(dir, file);
@@ -65,11 +72,19 @@ final class TakeoutReceiver {
                 received++;
             }
             String album = PhonePick.clean(rawAlbum);
+            key = key == null ? "" : key.trim();
             // A photo already in an album stays there: the owner's own albums (and the first Google album it
             // arrived with) win over a later copy in another album folder.
-            if (!album.isEmpty() && !library.inAlbum(file)) {
-                String id = albumIds.get(album);
-                if (id == null) { id = library.createAlbum(album); albumIds.put(album, id); }
+            if ((!album.isEmpty() || !key.isEmpty()) && !library.inAlbum(file)) {
+                String cacheKey = key.isEmpty() ? "name:" + album : "key:" + key, id = albumIds.get(cacheKey);
+                if (id == null) {
+                    if (!key.isEmpty()) {
+                        id = AlbumStore.albumId(key);
+                        if (id == null) id = library.albumFromTrip(key);
+                        if (id == null) return error("That album isn't on the TV any more.", false);
+                    } else id = library.createAlbum(album);
+                    albumIds.put(cacheKey, id);
+                }
                 library.addToAlbum(id, Collections.singletonList(file), false);
             }
             return new JSONObject().put("ok", true).put("already", already).toString();
