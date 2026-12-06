@@ -223,7 +223,8 @@ final class AlbumLink {
     }
 
     private static long download(Item it, File dest) throws IOException {
-        HttpURLConnection c = open(it.url + "=w" + Shrinker.MAX_W + "-h" + Shrinker.MAX_H);
+        // "-rj" asks Google for a JPEG even when the original is a PNG or similar (4 of 816 in the first album weren't).
+        HttpURLConnection c = open(it.url + "=w" + Shrinker.MAX_W + "-h" + Shrinker.MAX_H + "-rj");
         byte[] body;
         try {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
@@ -232,7 +233,15 @@ final class AlbumLink {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(body, 0, body.length, o);
-        if (o.outWidth <= 0 || o.outHeight <= 0 || !"image/jpeg".equals(o.outMimeType)) throw new IOException("not a JPEG");
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException("not a picture");
+        if (!"image/jpeg".equals(o.outMimeType)) {   // still not a JPEG: make it one here (EXIF needs JPEG)
+            android.graphics.Bitmap b = BitmapFactory.decodeByteArray(body, 0, body.length);
+            if (b == null) throw new IOException("can't read " + o.outMimeType);
+            ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+            b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, jpeg);
+            b.recycle();
+            body = jpeg.toByteArray();
+        }
         File part = new File(dest.getParentFile(), dest.getName() + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) { out.write(body); out.getFD().sync(); }
         SimpleDateFormat f = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US);

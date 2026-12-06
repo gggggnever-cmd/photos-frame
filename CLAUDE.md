@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.59** (versionCode 59; phone app 1.2). Everything is on GitHub `main`.
+Current version: **v0.60** (versionCode 60; phone app 1.2). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -364,7 +364,10 @@ Current version: **v0.59** (versionCode 59; phone app 1.2). Everything is on Git
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
-- [ ] v0.59 (2026-12-06, built, TV install pending; phone app 1.2): **Google Photos album links** (owner: share an album's
+- [ ] v0.60 (2026-12-06, built, TV install pending): album-link photos asked for with "-rj" (forces JPEG) and re-encoded
+      to JPEG if still not one: 4 of Spain 2024's 816 came back non-JPEG and were refused by v0.59. The link isn't marked
+      checked while any photo failed, so v0.60 retries them within the hour after install.
+- [x] v0.59 (2026-12-06, installed 12:23; phone app 1.2; music resumed same song): **Google Photos album links** (owner: share an album's
       link, "add each photo from that link to the TV"; this reverses the old "shared albums: dropped" decision at his
       request). Phone: Share → Photos Frame TV now also takes text (a photos.app.goo.gl or photos.google.com/share link),
       keeps it (prefs "links") and sends it first when home (`/takeout/link?url=`). TV: AlbumLink reads the album's public
@@ -375,7 +378,7 @@ Current version: **v0.59** (versionCode 59; phone app 1.2). Everything is on Git
       stops at Space for photos. Links in files/library/album_links.json, re-read every 12 h (worker started by the frame).
       Unofficial: breaks if Google changes the page (logged as "Google changed…"). Tested: AlbumLinkTest (live with
       -DalbumLink=…) read the owner's 817-item "Spain 2024" fully (816 photos + 1 video); phone app on the emulator kept
-      the link while the TV (v0.57) answered 404. NOT yet: the TV downloading an album, the 12 h re-check.
+      the link while the TV (v0.57) answered 404. On the TV: the emulator's queued link was sent, the TV read 816 photos and downloaded 812 into the album "Spain 2024" in ~14 min (4 non-JPEG failed, see v0.60). NOT yet: the 12 h re-check, the owner's own phone.
 - [x] v0.58 (2026-12-05; phone app 1.1; never installed alone, goes to the TV with v0.59): **share anywhere, sent when home** (owner: "it just tags
       it… once I connect the TV, the TV pulls"). Sharing no longer needs the TV: SendService (started from the share
       screen, so the FGS start is allowed) makes each photo TV-sized at once into files/queue (<tk>.jpg + .meta written
