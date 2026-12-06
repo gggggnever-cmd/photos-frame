@@ -37,6 +37,12 @@ final class Notes {
     /** After a send: says what arrived; silent when the TV simply wasn't reachable (the usual case away from home). */
     static void result(Context ctx, Sender.Result r) {
         if (r.busy || (!r.reached && r.sent == 0)) return;
+        if (!r.albums.isEmpty()) {
+            show(ctx, r.albums.size() == 1 ? "The TV is getting an album" : "The TV is getting " + r.albums.size() + " albums",
+                    String.join(", ", r.albums) + ". It downloads them by itself and adds new photos later.");
+            if (r.sent == 0 && r.failed == 0) return;
+        }
+        if (r.sent == 0 && r.already == 0 && r.failed == 0 && !r.full) return;   // nothing happened: the rest waits quietly
         StringBuilder t = new StringBuilder();
         if (r.already > 0) t.append(r.already).append(r.already == 1 ? " was" : " were").append(" already there. ");
         if (r.failed > 0) t.append(r.failed).append(" couldn't be added. ");

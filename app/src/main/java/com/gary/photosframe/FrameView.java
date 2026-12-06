@@ -96,6 +96,7 @@ public class FrameView extends View {
             ensureArt();
             Shrinker.startOnce(ctx);     // one-off: re-save old 4K photos at frame size
             PhotoChecker.kick(ctx);      // faces, sharpness, light of photos not checked yet
+            AlbumLink.start(ctx);        // shared Google Photos album links: new photos every 12 h
         });
         highlightPaint.setStyle(Paint.Style.STROKE);
         highlightPaint.setColor(0xFFF1EDE4);

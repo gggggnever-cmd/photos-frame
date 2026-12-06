@@ -125,7 +125,7 @@ final class CornerServer {
         String path = target, query = "";
         int q = target.indexOf('?');
         if (q >= 0) { path = target.substring(0, q); query = target.substring(q + 1); }
-        String k = "", c = "", a = "", who = "", charging = "", tok = "", pname = "", palbum = "", file = "", akey = "";
+        String k = "", c = "", a = "", who = "", charging = "", tok = "", pname = "", palbum = "", file = "", akey = "", link = "";
         for (String kv : query.split("&")) {
             int eq = kv.indexOf('=');
             if (eq < 0) continue;
@@ -134,7 +134,7 @@ final class CornerServer {
             else if (name.equals("who")) who = value; else if (name.equals("charging")) charging = value;
             else if (name.equals("s")) tok = value; else if (name.equals("name")) pname = value;
             else if (name.equals("album")) palbum = value; else if (name.equals("file")) file = value;
-            else if (name.equals("key")) akey = value;
+            else if (name.equals("key")) akey = value; else if (name.equals("url")) link = value;
         }
         OutputStream out = s.getOutputStream();
         if (!path.startsWith("/takeout/")) Log.i("CornerServer", "request " + path + (c.isEmpty() ? "" : " " + c) + (key.equals(k) ? "" : " (no or wrong key)"));
@@ -197,6 +197,9 @@ final class CornerServer {
                         "Content-Disposition: attachment; filename=\"PhotosFrameSender.apk\"\r\n");
                 break;
             }
+            case "/takeout/link":   // a Google Photos album link from the phone app (AlbumLink)
+                send(out, "200 OK", "application/json", AlbumLink.add(app, link));
+                break;
             case "/takeout/forget":
                 send(out, "200 OK", "application/json", TakeoutReceiver.forget(app, file));
                 break;

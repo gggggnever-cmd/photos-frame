@@ -32,7 +32,7 @@ public class SendJob extends JobService {
     static void cancel(Context ctx) { ctx.getSystemService(JobScheduler.class).cancelAll(); }
 
     @Override public boolean onStartJob(JobParameters params) {
-        if (Queue.count(this) == 0) { cancel(this); return false; }
+        if (Queue.pending(this) == 0) { cancel(this); return false; }
         new Thread(() -> {
             Sender.Result r = Sender.drain(this, System.currentTimeMillis() + RUN_MS, null);
             Log.i("SendJob", "job " + params.getJobId() + ": sent " + r.sent + ", already " + r.already + ", left " + r.left

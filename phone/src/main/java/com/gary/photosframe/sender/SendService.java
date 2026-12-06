@@ -88,7 +88,7 @@ public class SendService extends Service {
     }
 
     private void sendNow() {
-        int waiting = Queue.count(this);
+        int waiting = Queue.pending(this);
         if (waiting == 0) return;
         Sender.Result r = Sender.drain(this, Long.MAX_VALUE, (done, total) ->
                 Notes.nm(this).notify(Notes.ONGOING, Notes.progress(this, "Sending to the TV: " + (done + 1) + " of " + total, done, total)));

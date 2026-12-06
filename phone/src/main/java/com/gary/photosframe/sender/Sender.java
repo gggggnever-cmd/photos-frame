@@ -30,18 +30,19 @@ final class Sender {
         boolean full;             // the TV's "Space for photos" is full
         String problem = "";
         boolean busy;             // another run was going
+        final List<String> albums = new ArrayList<>();   // album links the TV took: "Spain 2024 (817 photos)"
     }
 
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
 
     static Result drain(Context ctx, long deadlineMs, Progress progress) {
         Result r = new Result();
-        if (!RUNNING.compareAndSet(false, true)) { r.busy = true; r.left = Queue.count(ctx); return r; }
+        if (!RUNNING.compareAndSet(false, true)) { r.busy = true; r.left = Queue.pending(ctx); return r; }
         try {
             run(ctx, deadlineMs, progress, r);
         } finally {
             RUNNING.set(false);
-            r.left = Queue.count(ctx);
+            r.left = Queue.pending(ctx);
         }
         return r;
     }
@@ -49,7 +50,8 @@ final class Sender {
     private static void run(Context ctx, long deadlineMs, Progress progress, Result r) {
         Tv tv = Tv.saved(ctx);
         List<Queue.Item> items = Queue.items(ctx);
-        if (tv == null || items.isEmpty()) return;
+        List<String> links = Queue.links(ctx);
+        if (tv == null || (items.isEmpty() && links.isEmpty())) return;
         Set<String> names = new HashSet<>();
         Map<Long, List<Float>> byTime = new HashMap<>();
         try {
@@ -69,6 +71,17 @@ final class Sender {
         }
         r.reached = true;
         Tv.refreshAlbums(ctx, tv);
+        try {   // album links first: tiny, and the TV does the downloading
+            for (String link : links) {
+                JSONObject a = tv.albumLink(link);
+                if (a.optBoolean("ok")) r.albums.add(a.optString("title", "An album") + " (" + a.optInt("photos") + " photos)");
+                else { r.failed++; r.problem = a.optString("error", ""); }
+                Queue.removeLink(ctx, link);   // a link the TV can't read won't get better by retrying
+            }
+        } catch (IOException e) {
+            Log.i("Sender", "stopped at an album link: " + e.getMessage());
+            return;
+        }
         int i = 0;
         try {
             for (Queue.Item it : items) {

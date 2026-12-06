@@ -58,6 +58,7 @@ public class SendActivity extends Activity {
         Intent in = getIntent();
         String action = in.getAction();
         if (Intent.ACTION_VIEW.equals(action) && in.getData() != null) { connect(in.getData()); return; }
+        if (Intent.ACTION_SEND.equals(action) && in.getParcelableExtra(Intent.EXTRA_STREAM) == null) { link(in.getStringExtra(Intent.EXTRA_TEXT)); return; }
         if (Intent.ACTION_SEND.equals(action)) {
             Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM);
             if (u != null) uris.add(u);
@@ -74,23 +75,45 @@ public class SendActivity extends Activity {
         chooser();
     }
 
+    /** A shared Google Photos album link (Share → Create link): kept, and the TV fetches the whole album when home. */
+    private void link(String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "https://(photos[.]app[.]goo[.]gl/[A-Za-z0-9]+|photos[.]google[.]com/share/[A-Za-z0-9_-]+[?]key=[A-Za-z0-9_-]+)").matcher(text == null ? "" : text);
+        if (!m.find()) { message("That isn't an album link", "In Google Photos open an album, tap Share, then Create link (or Copy link), and share that to Photos Frame TV."); return; }
+        if (Tv.saved(this) == null) {
+            message("Connect this phone first", "At home, on the TV press ▲ and choose YouTube corner. Scan the code with this phone, "
+                    + "then on the page that opens tap “Connect this phone” under Send photos. Then share again.");
+            return;
+        }
+        Queue.addLink(this, m.group());
+        SendJob.schedule(this);
+        startForegroundService(new Intent(this, SendService.class).setAction(SendService.SEND_NOW));
+        android.widget.Toast.makeText(this, "Album added. The TV downloads it when you're home, and later adds new photos from it.", android.widget.Toast.LENGTH_LONG).show();
+        finish();
+    }
+
     /** photosframe://connect?tv=http://192.168.0.x:8081&k=KEY */
     private void connect(Uri u) {
         String tv = u.getQueryParameter("tv"), k = u.getQueryParameter("k");
         if (tv == null || k == null || !tv.startsWith("http://")) { message("That link didn't work", "Open the phone remote page again and tap Connect."); return; }
         Tv.save(this, tv, k);
         new Thread(() -> Tv.refreshAlbums(this, Tv.saved(this))).start();   // so the album list works away from home
-        if (Queue.count(this) > 0) SendJob.schedule(this);
+        if (Queue.pending(this) > 0) SendJob.schedule(this);
         message("Connected to the TV ✔", "Now in Google Photos select photos, tap Share and choose Photos Frame TV. Anywhere, any time: they reach the TV when you're home.");
     }
 
     /** Opened from the app icon or a notification: what is waiting, and Send now. */
     private void about() {
         boolean on = Tv.saved(this) != null;
-        int waiting = Queue.count(this);
+        int waiting = Queue.count(this), albums = Queue.links(this).size();
         if (!on) {
             message("Not connected yet", "On the TV press ▲ and choose YouTube corner. Scan the code with this phone, "
                     + "then tap “Connect this phone” under Send photos from Google Photos.");
+            return;
+        }
+        if (waiting == 0 && albums > 0) {
+            box.addView(text(albums + (albums == 1 ? " album link is" : " album links are") + " waiting for the TV", 22, INK, true));
+            box.addView(button("Send now", v -> { startForegroundService(new Intent(this, SendService.class).setAction(SendService.SEND_NOW)); finish(); }));
             return;
         }
         if (waiting == 0) {

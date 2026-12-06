@@ -1,13 +1,14 @@
 plugins { id 'com.android.application' }
 android {
+    testOptions { unitTests.returnDefaultValues = true; unitTests.all { systemProperty 'albumLink', System.getProperty('albumLink', '') } }
     namespace 'com.gary.photosframe'
     compileSdk 34
     defaultConfig {
         applicationId 'com.gary.photosframe'
         minSdk 28
         targetSdk 34
-        versionCode 58
-        versionName '0.58'
+        versionCode 59
+        versionName '0.59'
         // The TV runs 32-bit ARM; leave out ML Kit's other chips (keeps the app ~30 MB smaller).
         ndk { abiFilters 'armeabi-v7a' }
     }
@@ -30,6 +31,7 @@ dependencies {
     // Finds whole people (from behind, side-on, small in the scene) for Places only. Model in assets.
     implementation 'org.tensorflow:tensorflow-lite-task-vision:0.4.4'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'   // real JSON for AlbumLinkTest (android.jar's is a stub)
 }
 
 // The phone's "Share to Photos Frame" app (module :phone) rides inside this one as an asset, so the phone can

@@ -75,6 +75,29 @@ final class Queue {
 
     static synchronized void remove(Item it) { it.meta.delete(); it.jpg.delete(); }
 
+    /** Album links waiting for the TV (shared from Google Photos: Share → Create link), oldest first. */
+    static synchronized List<String> links(Context ctx) {
+        List<String> out = new ArrayList<>();
+        for (String l : linkPrefs(ctx).getString("links", "").split("\n")) if (!l.trim().isEmpty()) out.add(l.trim());
+        return out;
+    }
+
+    static synchronized void addLink(Context ctx, String url) {
+        List<String> l = links(ctx);
+        if (!l.contains(url)) { l.add(url); linkPrefs(ctx).edit().putString("links", String.join("\n", l)).commit(); }
+    }
+
+    static synchronized void removeLink(Context ctx, String url) {
+        List<String> l = links(ctx);
+        l.remove(url);
+        linkPrefs(ctx).edit().putString("links", String.join("\n", l)).commit();
+    }
+
+    /** Photos and album links still to go. */
+    static synchronized int pending(Context ctx) { return count(ctx) + links(ctx).size(); }
+
+    private static android.content.SharedPreferences linkPrefs(Context ctx) { return ctx.getSharedPreferences("links", Context.MODE_PRIVATE); }
+
     /** Bytes kept on the phone. */
     static synchronized long bytes(Context ctx) {
         File[] f = dir(ctx).listFiles();

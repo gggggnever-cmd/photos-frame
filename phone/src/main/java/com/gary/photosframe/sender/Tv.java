@@ -51,6 +51,12 @@ final class Tv {
 
     String get(String path, int timeoutMs) throws IOException { return call(url(path), null, timeoutMs); }
 
+    /** Hands the TV a Google Photos album link; the TV reads the album and downloads it itself. */
+    JSONObject albumLink(String link) throws IOException {
+        try { return new JSONObject(call(url("/takeout/link", "url", link), null, 120000)); }
+        catch (org.json.JSONException e) { throw new IOException("odd answer from the TV"); }
+    }
+
     /** Sends one photo (body null: a photo the TV already has, just its album). Returns the TV's JSON answer. */
     JSONObject upload(String file, byte[] body, String albumName, String albumKey) throws IOException {
         try {

@@ -21,6 +21,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- A Google Photos album link (Share → Create link): the TV downloads the whole album -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <!-- The phone remote page's "Connect" link: photosframe://connect?tv=http://ip:8081&k=KEY -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
