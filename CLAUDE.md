@@ -364,7 +364,7 @@ Current version: **v0.60** (versionCode 60; phone app 1.2). Everything is on Git
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
-- [ ] v0.60 (2026-12-06, built, TV install pending): album-link photos asked for with "-rj" (forces JPEG) and re-encoded
+- [x] v0.60 (2026-12-06, installed 12:41, music resumed; the 4 then arrived: Spain 2024 = all 816 photos): album-link photos asked for with "-rj" (forces JPEG) and re-encoded
       to JPEG if still not one: 4 of Spain 2024's 816 came back non-JPEG and were refused by v0.59. The link isn't marked
       checked while any photo failed, so v0.60 retries them within the hour after install.
 - [x] v0.59 (2026-12-06, installed 12:23; phone app 1.2; music resumed same song): **Google Photos album links** (owner: share an album's
