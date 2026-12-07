@@ -91,6 +91,15 @@ final class AlbumStore {
         return moved;
     }
 
+    /** Forgets an album and its membership (its photos were deleted). */
+    boolean remove(String id) {
+        Album a = get(id);
+        if (a == null) return false;
+        for (String f : a.files) byFile.remove(f);
+        albums.remove(a);
+        return true;
+    }
+
     boolean rename(String id, String name) {
         Album a = get(id);
         if (a == null || name == null || name.trim().isEmpty()) return false;

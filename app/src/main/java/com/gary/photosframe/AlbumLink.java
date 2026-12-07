@@ -253,6 +253,7 @@ final class AlbumLink {
         exif.setAttribute(ExifInterface.TAG_DATETIME, when);
         exif.saveAttributes();
         if (!part.renameTo(dest)) { part.delete(); throw new IOException("can't save"); }
+        Turner.applyNote(dest);   // in case Google kept a camera's "turn me" note
         return dest.length();
     }
 

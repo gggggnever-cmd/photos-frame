@@ -329,6 +329,9 @@ public class MainActivity extends Activity implements SettingsPanel.Host, PhotoM
     @Override public void hide(String id) {
         frame.hide(id, () -> note("Photo hidden. To bring it back: Settings → Hidden photos"));
     }
+    @Override public void turn(String id) {
+        frame.turn(id, ok -> note(ok ? "Turned. To turn more: hold OK, then OK" : "Couldn't turn this photo"));
+    }
     @Override public Boolean isPlace(String id) { return frame.isPlace(id); }
     @Override public void togglePlace(String id) {
         frame.togglePlace(id, now -> note(now ? "Added to Places only" : "Taken out of Places only"));
@@ -352,6 +355,20 @@ public class MainActivity extends Activity implements SettingsPanel.Host, PhotoM
     }
     @Override public void closeTrips() { tripPanel.setVisibility(View.GONE); panel.update(); panel.setVisibility(View.VISIBLE); }
     @Override public void renameTrip(String key, String label) { openRename(key, label, true); }
+    @Override public void deleteTrip(String key, String label, Runnable after) {
+        note("Deleting…");
+        frame.deleteGroup(key, r -> {
+            // Take it out of "Albums to play" too, so a deleted album never leaves the frame with nothing to show.
+            Settings s = new Settings(this);
+            StringBuilder keep = new StringBuilder();
+            for (String t : AlbumStore.tokens(s.trips())) if (!t.equals(key)) keep.append(keep.length() == 0 ? "" : ";").append(t);
+            if (!keep.toString().equals(s.trips())) { s.setTrips(keep.toString()); frame.applySettings(); }
+            note(r[0] == 0 ? "Taken off the list" : "Deleted " + r[0] + " photos, " + Math.max(1, r[1] / 1_000_000) + " MB freed");
+            after.run();
+        });
+    }
+    @Override public int[] sidewaysProgress() { return Turner.progress(this); }
+    @Override public void fixSideways() { Turner.startSweep(this); note("Checking every photo for sideways ones. This runs in the background"); }
     @Override public String tripLabel(String id) {
         String[] t = frame.tripOfPhoto(id);
         return t == null ? null : t[2];

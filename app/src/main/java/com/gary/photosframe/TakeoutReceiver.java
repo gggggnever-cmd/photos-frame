@@ -68,6 +68,7 @@ final class TakeoutReceiver {
                 File part = new File(dir, file + ".part");
                 try (FileOutputStream out = new FileOutputStream(part)) { out.write(body); out.getFD().sync(); }
                 if (!part.renameTo(dest)) { part.delete(); return error("can't save on the TV", false); }
+                Turner.applyNote(dest);   // the phone app turns photos already; a Takeout file may still carry the note
                 used += body.length;
                 received++;
             }

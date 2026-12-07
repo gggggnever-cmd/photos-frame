@@ -97,6 +97,7 @@ final class Picker {
             } else {
                 try {
                     Http.download(it.baseUrl + "=w1920-h1440", auth.token(), dest);
+                    Turner.applyNote(dest);   // a camera's "turn me" note: turn the pixels, the frame ignores notes
                     r.added++;
                     room.added(dest.length());
                 } catch (IOException e) {

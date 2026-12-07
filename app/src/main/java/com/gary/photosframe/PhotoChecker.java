@@ -47,7 +47,9 @@ final class PhotoChecker {
         Context app = ctx.getApplicationContext();
         Thread t = new Thread(() -> {
             try {
-                while (again) { again = false; run(app); }
+                // Sideways photos are turned first (once the owner started that), on this same thread: two face
+                // finders at once crashed the app (found on the emulator, 2026-12-06).
+                while (again) { again = false; Turner.runIfStarted(app); run(app); }
             } finally {
                 RUNNING.set(false);
             }

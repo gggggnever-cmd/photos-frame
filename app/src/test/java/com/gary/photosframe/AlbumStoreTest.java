@@ -64,6 +64,23 @@ public class AlbumStoreTest {
         assertEquals("Egypt", a.name);
     }
 
+    @Test public void aDeletedAlbumIsGoneForGood() throws Exception {
+        File f = new File(tmp.getRoot(), "albums.json");
+        AlbumStore s = new AlbumStore(f);
+        AlbumStore.Album a = s.create("Spain", 1), b = s.create("Egypt", 2);
+        s.add(a.id, Arrays.asList("p.jpg", "q.jpg"));
+        s.add(b.id, Collections.singletonList("r.jpg"));
+        assertTrue(s.remove(a.id));
+        assertFalse(s.remove(a.id));
+        assertNull(s.get(a.id));
+        assertNull(s.albumOf("p.jpg"));                     // its photos belong nowhere now
+        assertSame(b, s.albumOf("r.jpg"));                  // the other album is untouched
+        assertTrue(s.save());
+        AlbumStore again = new AlbumStore(f);
+        assertEquals(1, again.all().size());
+        assertEquals("Egypt", again.all().get(0).name);
+    }
+
     @Test public void idsFitInTheSettingString() {
         AlbumStore s = new AlbumStore(new File(tmp.getRoot(), "albums.json"));
         String id = s.create("x", System.currentTimeMillis()).id;

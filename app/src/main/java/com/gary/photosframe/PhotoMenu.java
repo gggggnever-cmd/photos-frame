@@ -10,7 +10,9 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * The small menu opened by holding OK on the frame: favourite or hide the photo on screen.
+ * The small menu opened by holding OK on the frame: favourite, turn or hide the photo on screen.
+ * "Turn photo" turns it a quarter clockwise and closes so the photo can be seen; opened again on the same photo,
+ * the menu starts on Turn photo, so another quarter is just hold OK, OK.
  * With 2-3 photos side by side, ◀ ▶ chooses which one (it is outlined on screen).
  * ▲▼ choose an action, OK does it, Back closes.
  */
@@ -19,6 +21,7 @@ final class PhotoMenu extends LinearLayout {
         boolean isFavourite(String id);
         void favourite(String id);
         void hide(String id);
+        void turn(String id);               // a quarter clockwise, the file itself
         Boolean isPlace(String id);         // true: shows in Places only; false: has people; null: not checked yet
         void togglePlace(String id);
         void highlight(int index);
@@ -27,7 +30,7 @@ final class PhotoMenu extends LinearLayout {
         void closeMenu();
     }
 
-    private static final int ROW_PHOTO = 0, ROW_FAV = 1, ROW_HIDE = 2, ROW_PLACE = 3, ROW_TRIP = 4, ROW_CANCEL = 5, ROWS = 6;
+    private static final int ROW_PHOTO = 0, ROW_FAV = 1, ROW_TURN = 2, ROW_HIDE = 3, ROW_PLACE = 4, ROW_TRIP = 5, ROW_CANCEL = 6, ROWS = 7;
     private static final String[] POSITIONS_2 = {"Left", "Right"}, POSITIONS_3 = {"Left", "Middle", "Right"};
 
     private final Host host;
@@ -36,6 +39,7 @@ final class PhotoMenu extends LinearLayout {
     private final View keysOne, keysMany;   // the remote's hints: for one photo, and for 2-3 side by side
     private List<String> photos;
     private int chosen, focus;
+    private String lastTurned;   // the photo last turned: the menu opens on Turn photo for it
 
     PhotoMenu(Context ctx, Host host) {
         super(ctx);
@@ -45,7 +49,7 @@ final class PhotoMenu extends LinearLayout {
         setBackground(Ui.card(ctx));
         addView(Ui.title(ctx, "This photo", Ui.TITLE));
         addView(Ui.gap(ctx, 12));
-        String[] names = {"Which photo", "Favourite", "Hide this photo", "In \"Places only\"", "Name this album", "Close"};
+        String[] names = {"Which photo", "Favourite", "Turn photo", "Hide this photo", "In \"Places only\"", "Name this album", "Close"};
         for (int i = 0; i < ROWS; i++) {
             LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(HORIZONTAL);
@@ -81,7 +85,8 @@ final class PhotoMenu extends LinearLayout {
         if (onScreen.isEmpty()) return;
         photos = onScreen;
         chosen = 0;
-        focus = ROW_FAV;
+        focus = onScreen.contains(lastTurned) ? ROW_TURN : ROW_FAV;
+        if (focus == ROW_TURN) chosen = onScreen.indexOf(lastTurned);
         rows[ROW_PHOTO].setVisibility(photos.size() > 1 ? VISIBLE : GONE);
         keysMany.setVisibility(photos.size() > 1 ? VISIBLE : GONE);
         keysOne.setVisibility(photos.size() > 1 ? GONE : VISIBLE);
@@ -103,6 +108,7 @@ final class PhotoMenu extends LinearLayout {
             case KeyEvent.KEYCODE_DPAD_RIGHT: if (photos.size() > 1) chosen = Math.min(photos.size() - 1, chosen + 1); break;
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                 String id = photos.get(chosen);
+                if (focus == ROW_TURN) { lastTurned = id; host.closeMenu(); host.turn(id); return true; }
                 if (focus == ROW_FAV) host.favourite(id);
                 else if (focus == ROW_HIDE) host.hide(id);
                 else if (focus == ROW_PLACE) host.togglePlace(id);
@@ -124,6 +130,7 @@ final class PhotoMenu extends LinearLayout {
         boolean fav = host.isFavourite(photos.get(chosen));
         values[ROW_FAV].setText(fav ? "Yes  ·  OK to remove" : "No  ·  OK to add");
         Boolean place = host.isPlace(photos.get(chosen));
+        values[ROW_TURN].setText("OK turns it right ↻");
         values[ROW_PLACE].setText(place == null ? "not sorted yet" : place ? "Yes" : "No");
         String trip = host.tripLabel(photos.get(chosen));
         values[ROW_TRIP].setText(trip == null ? "" : trip.replace("  ·  ", " · "));

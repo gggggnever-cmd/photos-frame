@@ -26,6 +26,8 @@ final class SettingsPanel extends LinearLayout {
         void youtubeCorner();   // shows the phone code for the YouTube corner
         java.util.List<String[]> tripRows();   // {start, end, label, count, "gone"|"", key, "album"|"trip"}
         java.util.List<String[]> days();   // {yyyy:MM:dd, count}, oldest first
+        int[] sidewaysProgress();          // {checked, total, turned, running 0/1, started 0/1}
+        void fixSideways();                // checks every photo and turns sideways ones
     }
 
     private static final int HOME = 0, PLAYS = 1, LOOKS = 2, TV = 3, PHOTOS = 4;
@@ -36,14 +38,14 @@ final class SettingsPanel extends LinearLayout {
             ROW_TRIP = 5, ROW_PLAY = 6, ROW_HIGHLIGHTS = 7, ROW_ORDER = 8, ROW_DAY = 9, ROW_INTERVAL = 10,
             ROW_LOOK = 11, ROW_ART = 12, ROW_SURFACE = 13,
             ROW_TV_PIC = 14, ROW_TV_BRIGHT = 15, ROW_TV_COLOUR = 16, ROW_AUTO_OFF = 17,
-            ROW_ADD = 18, ROW_HIDDEN = 19, ROW_SPACE = 20, ROWS = 21;
+            ROW_ADD = 18, ROW_HIDDEN = 19, ROW_SIDEWAYS = 20, ROW_SPACE = 21, ROWS = 22;
     private static final int[] PAGE_OF = {HOME, HOME, HOME, HOME, HOME,
-            PLAYS, PLAYS, PLAYS, PLAYS, PLAYS, PLAYS, LOOKS, LOOKS, LOOKS, TV, TV, TV, TV, PHOTOS, PHOTOS, PHOTOS};
+            PLAYS, PLAYS, PLAYS, PLAYS, PLAYS, PLAYS, LOOKS, LOOKS, LOOKS, TV, TV, TV, TV, PHOTOS, PHOTOS, PHOTOS, PHOTOS};
     private static final String[] NAMES = {"What plays", "How it looks", "TV screen", "Photos on the TV", "YouTube corner",
             "Albums to play", "Photos to show", "Best photos per trip", "Photo order", "Which day", "Change photo every",
             "Picture size", "Print look", "Style",
             "TV picture for photos", "Brightness", "Colour", "TV off if remote unused",
-            "Add more photos", "Hidden photos", "Space for photos"};
+            "Add more photos", "Hidden photos", "Sideways photos", "Space for photos"};
     private static final int MOST_ROWS = 5;   // the longest page; every page is given this height so the card never jumps
 
     private final Settings settings;
@@ -136,6 +138,7 @@ final class SettingsPanel extends LinearLayout {
                 else if (focus == ROW_YOUTUBE) host.youtubeCorner();
                 else if (focus == ROW_TRIP) host.openTrips();
                 else if (focus == ROW_HIDDEN) { if (host.hiddenCount() > 0) host.unhideAll(); }
+                else if (focus == ROW_SIDEWAYS) { if (host.sidewaysProgress()[3] == 0) host.fixSideways(); }
                 else change(+1);
                 break;
             case KeyEvent.KEYCODE_BACK:
@@ -266,6 +269,12 @@ final class SettingsPanel extends LinearLayout {
             values[ROW_ADD].setText(focus == ROW_ADD ? "press OK" : "");
             int hidden = host.hiddenCount();
             values[ROW_HIDDEN].setText(hidden == 0 ? "none" : hidden + (focus == ROW_HIDDEN ? "  ·  OK brings them back" : ""));
+            int[] t = host.sidewaysProgress();
+            String side;
+            if (t[3] == 1 && t[1] > 0) side = "checking " + (100 * t[0] / t[1]) + "%  ·  " + t[2] + " turned";
+            else if (t[4] == 1) side = t[2] + " turned" + (focus == ROW_SIDEWAYS ? "  ·  OK checks again" : "");
+            else side = focus == ROW_SIDEWAYS ? "OK to check every photo" : "not checked yet";
+            values[ROW_SIDEWAYS].setText(side);
             values[ROW_SPACE].setText(arrows(ROW_SPACE, Settings.SPACE_GB[settings.space()] + " GB", settings.space(), Settings.SPACE_GB.length));
         }
         // The row the remote is on: a soft pill, a touch larger, and its value lit in the accent colour.

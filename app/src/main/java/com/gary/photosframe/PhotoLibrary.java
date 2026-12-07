@@ -486,6 +486,71 @@ final class PhotoLibrary {
         return freed;
     }
 
+    /**
+     * Deletes a trip or album from the TV (asked 2026-12-06: "it should actually delete the photos to free up space"):
+     * its photo files, their marks, and the album or trip itself. key: "start~end" or "album:<id>". A row cleared
+     * to make room earlier ("gone") has no photos left, so only the row goes. Returns {photos deleted, bytes freed}.
+     */
+    synchronized long[] deleteGroup(String key) {
+        String albumId = AlbumStore.albumId(key);
+        List<String> ids = new ArrayList<>();
+        if (albumId != null) {
+            for (Trips.Trip g : albumGroups) if (g.album != null && g.album.id.equals(albumId)) ids.addAll(g.ids);
+        } else {
+            for (Trips.Trip t : trips) if (t.key().equals(key)) ids.addAll(t.ids);
+        }
+        long freed = 0;
+        List<String> names = new ArrayList<>();
+        int deleted = 0;
+        for (String id : ids) {
+            if (!id.startsWith("file:")) continue;
+            File f = new File(id.substring(5));
+            long len = f.length();
+            if (f.delete()) { freed += len; deleted++; }
+            String n = name(id);
+            names.add(n);
+            favourites.remove(n);
+            hidden.remove(n);
+            scores.remove(n);
+            placeMarks.remove(n);
+            meta.remove(n);
+        }
+        if (albumId != null) {
+            albums.remove(albumId);
+            saveAlbums();
+        } else {
+            String[] r = key.split("~");
+            if (r.length == 2) {
+                Trips.Entry e = Trips.best(entries, r[0], r[1]);
+                if (e != null) entries.remove(e);
+                writeEntries();
+            }
+        }
+        writeSet("favourites.txt", favourites);
+        writeSet("hidden.txt", hidden);
+        writeScores();
+        writeMeta();
+        Turner.forget(ctx, names);
+        Log.i("PhotoLibrary", "deleted " + key + ": " + deleted + " photos, " + freed / 1_000_000 + " MB");
+        scanFiles();
+        reconcileRound();
+        return new long[]{deleted, freed};
+    }
+
+    /**
+     * Photos turned upright (Turner): their shape changed, so their size on screen is read again, and the people
+     * check runs on them again (it saw them sideways).
+     */
+    synchronized void turned(java.util.Collection<String> names) {
+        for (String n : names) {
+            File f = new File(Storage.photoDir(ctx), n);
+            meta.put(n, readMetaFromFile("file:" + f.getAbsolutePath()));
+            scores.remove(n);
+        }
+        writeMeta();
+        writeScores();
+    }
+
     synchronized boolean hasOwnPhotos() { return own; }
 
     synchronized float aspect(String id) {

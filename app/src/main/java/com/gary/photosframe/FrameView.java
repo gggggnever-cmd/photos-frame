@@ -139,6 +139,41 @@ public class FrameView extends View {
         next();
     }
 
+    /**
+     * Photo menu: turns a photo a quarter clockwise (the file itself, for good) and redraws the slide on screen
+     * so the owner sees it at once. done gets true if it turned.
+     */
+    public void turn(String id, java.util.function.Consumer<Boolean> done) {
+        ui.removeCallbacks(advance);
+        ui.postDelayed(advance, settings.showMs());   // a fresh full interval to look at it
+        Scene shown = current;
+        int w = getWidth(), h = getHeight();
+        bg.post(() -> {
+            boolean ok = id.startsWith("file:") && Turner.turn(new java.io.File(id.substring(5)), 90);
+            if (ok) {
+                String name = id.substring(id.lastIndexOf('/') + 1);
+                Turner.handTurned(getContext(), name, 90);
+                source.library().turned(Collections.singletonList(name));
+                prepared = null;
+                if (shown != null && w > 0) {
+                    Scene s = compose(shown.ids, w, h);
+                    ui.post(() -> show(s, SETTINGS_FADE_MS));
+                }
+            }
+            ui.post(() -> done.accept(ok));
+        });
+    }
+
+    /** Albums to play: deletes a trip or album and its photos. done gets {photos, bytes} on the UI thread. */
+    public void deleteGroup(String key, java.util.function.Consumer<long[]> done) {
+        bg.post(() -> {
+            long[] r = source.library().deleteGroup(key);
+            source.dropUpcoming();
+            prepared = null;
+            ui.post(() -> done.accept(r));
+        });
+    }
+
     /** Photo menu: favourite on/off. Reports the new state on the UI thread. */
     public void toggleFavourite(String id, java.util.function.Consumer<Boolean> done) {
         bg.post(() -> {
