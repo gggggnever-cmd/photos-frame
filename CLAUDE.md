@@ -122,7 +122,7 @@ tools/preview.py still mirrors the OLD filter (pre-v0.8); the new filter's refer
 - Measured per slide (release build): decode ~200 ms, tone bake ~340 ms (4 threads), layout ~70 ms.
 
 ## Status / next steps (update this list as things change)
-Current version: **v0.61** (versionCode 61; phone app 1.3). Everything is on GitHub `main`.
+Current version: **v0.62** (versionCode 62; phone app 1.3). Everything is on GitHub `main`.
 - [x] v0.4: frame look, art treatment, screensaver, phone sign-in, picker, 4K download + cache,
       storage warnings, INSTALL.md, update scripts.
 - [x] v0.5: art filter level on the remote (◀: Off/Light/Moderate/Strong, saved, used by screensaver too).
@@ -364,6 +364,7 @@ Current version: **v0.61** (versionCode 61; phone app 1.3). Everything is on Git
       Files pushed to /data/local/tmp/cmp (chmod 644) ARE readable by the app. Measured: 13,794 photos = 6.6 GB (~480 KB
       each); landscapes are stored at 1920x1080, 4:3 at 1920x1440. JPEG q70 at screen size ≈ 330 KB with no visible loss
       on the mosque-ceiling test photo (owner asked to see "smaller" quality before a 100k-photo Takeout import).
+- [x] v0.62 (2026-12-06, installed ~21:50; the restart reopens the YouTube corner, so it was closed again with c=close because it had been closed before: after an install, press ▼ only if /state showed it showing). Albums to play: hold OK → Rename / Delete album and its photos (asks again, Keep it focused). Sideways photos: Turner.java turns the file itself; camera EXIF note applied on arrival (Picker, AlbumLink, TakeoutReceiver); Settings → Photos on the TV → Sideways photos sweeps every photo oldest first (face finder at 0/90/270: turns only when no faces upright and faces one way only), on the photo checker's thread (two face finders at once crashed); photo menu Turn photo (¼ clockwise, menu then reopens on it). Emulator test (-PemulatorAbi debug build): 13 photos, 7 turned right, 6 left alone, dates kept. NOT yet: the sweep on the real library (owner expects old trips like Osaka 2016 to have the sideways ones).
 - [x] v0.61 / phone app 1.3 (2026-12-06, installed ~21:00; corner closed again as it was): album links redesigned on the owner's flow. The phone app saves every shared album link (and photos) anywhere, connected or not, and lists them by Google's album name (read from the page's <title>, ~1.1 MB in). The Add photos page (/pick) has "Send what's saved on this phone" (intent://send, falls back to downloading the app), which saves the TV address and shows the waiting list with Send now; once known, the phone also sends by itself at home. The TV copies each album once (no 12 h re-check; sharing the link again copies new photos). Tested on the emulator against the TV: saved offline, named "Spain 2024", sent, TV found all 816 already there. NOT yet: the owner's phone, the /pick button tapped on a real phone.
 - [x] v0.60 (2026-12-06, installed 12:41, music resumed; the 4 then arrived: Spain 2024 = all 816 photos): album-link photos asked for with "-rj" (forces JPEG) and re-encoded
       to JPEG if still not one: 4 of Spain 2024's 816 came back non-JPEG and were refused by v0.59. The link isn't marked
