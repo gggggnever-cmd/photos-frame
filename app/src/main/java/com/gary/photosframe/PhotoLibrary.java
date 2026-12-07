@@ -553,6 +553,12 @@ final class PhotoLibrary {
 
     synchronized boolean hasOwnPhotos() { return own; }
 
+    /** When a photo file was taken (seconds, camera time), or -1 if unknown. */
+    synchronized long takenOfFile(String fileName) {
+        Meta m = meta.get(fileName);
+        return m == null ? UNKNOWN : m.taken;
+    }
+
     synchronized float aspect(String id) {
         Meta m = meta.get(name(id));
         return m == null ? 1.5f : m.aspect;

@@ -158,6 +158,10 @@ final class Turner {
             if (files != null) for (File f : files) if (!done.containsKey(f.getName())) todo.add(f);
         }
         if (todo.isEmpty()) return;
+        // Oldest first (the owner, 2026-12-06): old cameras are the ones that left photos sideways.
+        Map<String, Long> when = new HashMap<>();
+        for (File f : todo) { long t = lib.takenOfFile(f.getName()); when.put(f.getName(), t < 0 ? Long.MAX_VALUE : t); }
+        todo.sort((a, b) -> Long.compare(when.get(a.getName()), when.get(b.getName())));
         total = (files == null ? 0 : files.length);
         checked = total - todo.size();
         turnedNow = 0;
