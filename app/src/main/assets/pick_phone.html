@@ -28,6 +28,14 @@ button,a.btn{display:block;box-sizing:border-box;width:100%;text-align:center;fo
 <p class="e">Photos Frame</p>
 <h1>Add photos</h1>
 
+<!-- Albums and photos shared to the phone app while away (asked 2026-12-06): the page can't see inside the app, so
+     this opens it; the app lists what is waiting and has Send. No app yet: the link downloads it instead. -->
+<div class="card" id="saved">
+  <h2>Saved on your phone?</h2>
+  <p class="soft" style="margin:0">Albums or photos you shared to the Photos Frame TV app.</p>
+  <a class="btn" id="sendSaved" href="#">Send what's saved on this phone</a>
+</div>
+
 <!-- Where the photos go: before the pick, or after it if nothing was chosen. One form, two moments. -->
 <div id="where">
   <p class="big hide" id="picked-n"></p>
@@ -55,6 +63,9 @@ button,a.btn{display:block;box-sizing:border-box;width:100%;text-align:center;fo
 var K = __KEY__, T = __TOKEN__, PICKER = __PICKER__, ALBUMS = __ALBUMS__;
 var $ = function (id) { return document.getElementById(id); };
 var mode = 'tv', album = '', after = false;
+$('sendSaved').href = 'intent://send?tv=' + encodeURIComponent(location.origin) + '&k=' + encodeURIComponent(K)
+    + '#Intent;scheme=photosframe;package=com.gary.photosframe.sender;S.browser_fallback_url='
+    + encodeURIComponent(location.origin + '/phone-app.apk?k=' + encodeURIComponent(K)) + ';end';
 
 // The albums, newest first: tap one to choose it.
 ALBUMS.forEach(function (a) {

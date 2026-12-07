@@ -38,7 +38,9 @@ import java.util.regex.Pattern;
 /**
  * Google Photos album links (asked 2026-12-06): the owner shares an album's link ("Share → Create link",
  * photos.app.goo.gl/…) to the phone app, which hands it to the TV; the TV downloads every photo into an album of
- * the same name, then looks at the link again every 12 hours for photos added later.
+ * the same name. Copied once (asked 2026-12-06: "for now those albums don't get updated"); a failed or unfinished copy
+ * (no internet, Space full) is tried again every hour. Sharing the same link again copies it again (only new photos
+ * download). A "living" album that keeps updating is for a later version.
  *
  * Google has no official way to read these, so this reads the album's public web page the way a browser does:
  * the page carries the first 300 photos as JSON (block "ds:1"), and the rest come 300 at a time from the page's own
@@ -55,7 +57,6 @@ final class AlbumLink {
     private AlbumLink() { }
 
     private static final String UA = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
-    private static final long RECHECK_MS = 12L * 60 * 60 * 1000;
     private static final Pattern SHARE = Pattern.compile("/share/([A-Za-z0-9_-]+)\\?key=([A-Za-z0-9_-]+)");
     private static final Pattern LINK = Pattern.compile("https://(photos[.]app[.]goo[.]gl/[A-Za-z0-9]+|photos[.]google[.]com/share/[A-Za-z0-9_-]+\\?key=[A-Za-z0-9_-]+)");
 
@@ -134,7 +135,7 @@ final class AlbumLink {
                 synchronized (LOCK) { wake = false; links = load(app); }
                 for (int i = 0; i < links.length(); i++) {
                     JSONObject o = links.getJSONObject(i);
-                    if (System.currentTimeMillis() - o.optLong("checked") < RECHECK_MS) continue;
+                    if (o.optLong("checked") > 0) continue;   // copied already
                     boolean done = sync(app, o.getString("url"));
                     if (done) synchronized (LOCK) {   // the list may have changed meanwhile: update by url
                         JSONArray now = load(app);

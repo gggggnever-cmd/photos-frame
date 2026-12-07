@@ -90,7 +90,14 @@ final class Queue {
     static synchronized void removeLink(Context ctx, String url) {
         List<String> l = links(ctx);
         l.remove(url);
-        linkPrefs(ctx).edit().putString("links", String.join("\n", l)).commit();
+        linkPrefs(ctx).edit().putString("links", String.join("\n", l)).remove("t:" + url).commit();
+    }
+
+    /** The album's name as Google shows it ("Spain 2024"), or "" until it has been read. */
+    static synchronized String title(Context ctx, String url) { return linkPrefs(ctx).getString("t:" + url, ""); }
+
+    static synchronized void setTitle(Context ctx, String url, String title) {
+        if (links(ctx).contains(url) && title != null && !title.isEmpty()) linkPrefs(ctx).edit().putString("t:" + url, title).commit();
     }
 
     /** Photos and album links still to go. */
